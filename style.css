@@ -1,38 +1,69 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-:root {
-  --bg: #0b1020; --panel: #141b31; --panel2: #1b2340; --line: #26304f;
-  --text: #e8ecf8; --muted: #8b95b3;
-  --yellow: #ffd23f; --blue: #4fa3ff; --red: #ff5d5d; --green: #45d483;
+
+/* barve Intogrid aplikacij (Strela, Magnetni tok, Zemeljski stik) – temna in svetla tema */
+:root, [data-theme=dark] {
+  --bg: #0b0d10; --panel: #15181d; --panel2: #0f1215; --line: #262b33; --btn: #262b33; --seg-on: #3a414b;
+  --text: #e8eaed; --muted: #8a929c;
+  --yellow: #ffd24a; --blue: #4fa3ff; --red: #ff5a52; --green: #4cd964; --primary: #2f6fff; --stop: #8a2b2b;
+  --ok-bg: #12301c; --rec-bg: #4a1616; --rec-text: #ffb3b3;
+  /* grafi: kot v Magnetnem toku */
+  --accent-text: #ffd24a; --grid: #2a3038; --faded: #5b6470; --z: #2f8fff;
+  --ax-x: #ff5a52; --ax-y: #4cd964; --ax-z: #2f8fff; --zB-text: #a8d84a; --zC-text: #ffa24d;
+  --plot-band: rgba(47,143,255,.13); --plot-band-line: rgba(47,143,255,.55); --plot-sel: rgba(255,255,255,.15);
+  --logo: url(img/intogrid-logo-white.png);
+  color-scheme: dark;
+}
+[data-theme=light] {
+  --bg: #f2f3f5; --panel: #ffffff; --panel2: #e9ebef; --line: #d8dce2; --btn: #e4e7ec; --seg-on: #ffffff;
+  --text: #15181d; --muted: #5f6773;
+  --yellow: #c99700; --blue: #1f6feb; --red: #c8322b; --green: #1f9d48; --primary: #2f6fff; --stop: #c8322b;
+  --ok-bg: #e3f5e8; --rec-bg: #fde3e1; --rec-text: #c8322b;
+  --accent-text: #a86f00; --grid: #e2e5ea; --faded: #a3abb5; --z: #1f6feb;
+  --ax-x: #e0362e; --ax-y: #1f9d48; --ax-z: #1f6feb; --zB-text: #5f8a12; --zC-text: #b56200;
+  --plot-band: rgba(31,111,235,.10); --plot-band-line: rgba(31,111,235,.5); --plot-sel: rgba(0,0,0,.12);
+  --logo: url(img/intogrid-logo-dark.png);
+  color-scheme: light;
 }
 html, body { margin: 0; background: var(--bg); color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 body { padding: env(safe-area-inset-top) 12px 24px; max-width: 1360px; margin: 0 auto; }
-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
-h1 { font-size: 1.3rem; margin: 0; display: flex; align-items: center; gap: 8px; }
-h1 .logo { width: 28px; height: 28px; }
 h2 { font-size: 1rem; margin: 0; }
 .mono { font-variant-numeric: tabular-nums; font-size: .85rem; }
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: .8rem; line-height: 1.4; }
 
-.pill { font-size: .8rem; padding: 4px 10px; border-radius: 99px; background: var(--panel); color: var(--muted); }
-.pill.on { background: #123a26; color: var(--green); }
-.pill.rec { background: #4a1616; color: #ffb3b3; }
+/* ---- glava (mere kot v ostalih Intogrid aplikacijah) ---- */
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 16px; margin-bottom: 10px; }
+.brand { width: 170px; height: 19.6px; flex: 0 0 auto; background: var(--logo) left center / contain no-repeat; }
+.head-btns { display: flex; align-items: center; gap: 8px; }
+button.head-btn { width: 32px; height: 30px; padding: 0; border-radius: 8px; background: var(--panel2); color: var(--text); font-size: 15px; }
+button.head-btn.info { font-weight: 700; font-style: italic; }
+.lang-seg { display: flex; background: var(--panel2); border-radius: 8px; padding: 2px; }
+.lang-seg button { padding: 5px 9px; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; }
+.lang-seg button.on { background: var(--seg-on); color: var(--text); }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+h1 { font-size: 24px; font-weight: 700; margin: 0; }
+.sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+
+.pill { font-size: .8rem; padding: 4px 10px; border-radius: 99px; background: var(--panel); color: var(--muted); white-space: nowrap; }
+.pill.on { background: var(--ok-bg); color: var(--green); }
+.pill.rec { background: var(--rec-bg); color: var(--rec-text); }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 12px; align-items: start; }
 @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
 
 button, .btn, select, input[type=number] {
-  font: inherit; color: var(--text); background: var(--panel); border: 0; border-radius: 10px;
+  font: inherit; color: var(--text); background: var(--btn); border: 0; border-radius: 10px;
 }
 button, .btn { padding: 10px 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 button:active, .btn:active { transform: scale(.97); }
 button:disabled { opacity: .45; cursor: default; transform: none; }
-button.primary, .btn.primary { background: #2b5cff; font-weight: 600; }
+button.primary, .btn.primary { background: var(--primary); color: #fff; font-weight: 600; }
 button.small { padding: 6px 10px; font-size: .85rem; }
 button.icon { width: 44px; padding: 10px 0; }
-button.rec { background: #8a2b2b; }
+button.rec { background: var(--stop); color: #fff; }
+button.link { background: none; padding: 6px 0; margin-top: 10px; color: var(--blue); font-size: .85rem; display: block; }
 select, input[type=number] { padding: 8px 10px; background: var(--panel2); border: 1px solid var(--line); }
 input[type=range] { width: 100%; accent-color: var(--yellow); }
 
@@ -43,26 +74,43 @@ input[type=range] { width: 100%; accent-color: var(--yellow); }
 #out { display: block; width: 100%; height: auto; max-height: 72vh; object-fit: contain;
   touch-action: none; cursor: crosshair; }
 .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; text-align: center; padding: 20px; background: var(--panel); }
+  justify-content: center; text-align: center; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .empty p { margin: 4px 0; }
 
 .transport { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; }
 .transport input[type=range] { flex: 1; }
 .transport #time { min-width: 92px; text-align: center; color: var(--muted); }
+.transport button { white-space: nowrap; }
+/* telefon: drsnik časa v svoji vrstici, sicer se stisne v piko */
+@media (max-width: 560px) {
+  .transport { flex-wrap: wrap; }
+  .transport input[type=range] { order: 9; flex: 1 0 100%; }
+  .transport #time { min-width: 0; flex: 1; text-align: left; }
+}
 
 .viewbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .viewbar label { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
 #stats.warn { color: var(--yellow); }
 
-.probe { background: var(--panel); border-radius: 14px; padding: 10px 12px; }
-.probe-head { display: flex; align-items: center; gap: 12px; }
-.probe-head h2 { flex: 0 0 auto; }
-.probe-head #peak { flex: 1; color: var(--yellow); }
-#wave { width: 100%; height: 70px; display: block; margin-top: 8px; }
-#spec { width: 100%; height: 170px; display: block; cursor: col-resize; touch-action: none; }
-.probe .hint { margin: 6px 0 0; }
+/* ---- kartice, meritve in grafi kot v Magnetnem toku (Analiza magnetnega polja) ---- */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+h2.card-title, .panel h2 { font-size: 17px; font-weight: 600; margin: 0; }
+.dim { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.card .hint { font-size: 12px; margin: 8px 0 0; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 700px) { .metrics { grid-template-columns: 1fr 1fr; } }
+.metric-l { color: var(--muted); font-size: 12px; }
+.metric-v { color: var(--accent-text); font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.metric-u { color: var(--muted); font-size: 13px; font-weight: 400; }
+button.ghost { background: transparent; border: 1px solid var(--line); padding: 7px 12px; font-size: 13px; font-weight: 600; }
+.seg-sm { display: flex; background: var(--panel2); border-radius: 9px; padding: 2px; }
+.seg-sm button { padding: 4px 12px; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; }
+.seg-sm button.on { background: var(--seg-on); color: var(--text); font-weight: 600; }
+#wave { width: 100%; height: 215px; display: block; }
+#spec { width: 100%; height: 200px; display: block; cursor: col-resize; touch-action: none; }
 
-.panel { background: var(--panel); border-radius: 14px; padding: 12px 14px; position: sticky; top: 8px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; position: sticky; top: 8px; }
 .panel label, .panel .field { display: block; margin: 12px 0 4px; font-size: .9rem; }
 .panel label select { display: block; width: 100%; margin-top: 4px; }
 .panel label.row { display: flex; gap: 8px; align-items: center; }
@@ -70,14 +118,116 @@ input[type=range] { width: 100%; accent-color: var(--yellow); }
 .panel #fsInfo { margin: 4px 0 0; min-height: 1.2em; }
 .band { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); }
 .band input { width: 0; flex: 1; }
-.help { margin-top: 14px; font-size: .85rem; }
-.help summary { cursor: pointer; color: var(--muted); }
-.help ol { padding-left: 18px; margin: 8px 0 0; line-height: 1.45; }
-.help li { margin-bottom: 6px; }
+
+/* ---- stabilizacija in opozorilo o tresenju */
+.panel-sec { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
+.panel-sec h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.panel-sec label.row { margin-top: 8px; }
+.btn-pair { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-pair button.on { background: #2f8fff; color: #fff; }
+#refInfo { margin-top: 6px; }
+#refInfo.ok { color: var(--green); }
+#refInfo.warn { color: var(--zC-text); }
+#refInfo.bad { color: var(--red); }
+.viewer.placing #out { cursor: cell !important; }
+.shake-warn { position: absolute; left: 10px; top: 10px; right: 10px; width: fit-content; max-width: calc(100% - 20px);
+  background: rgba(229, 138, 0, .92); color: #000; font-size: 13px; font-weight: 600; line-height: 1.35;
+  padding: 6px 10px; border-radius: 8px; pointer-events: none; }
+.shake-warn.strong { background: rgba(200, 50, 43, .94); color: #fff; }
+
+/* ---- preklop orodja: kamera / pospeškometer (segmenti kot v Magnetnem toku) ---- */
+.tool-seg { display: flex; background: var(--panel2); border-radius: 10px; padding: 3px; margin: -4px 0 14px; }
+.tool-seg button { flex: 1; padding: 8px 6px; border-radius: 7px; background: transparent; color: var(--muted); font-size: 14px; }
+.tool-seg button.on { background: var(--seg-on); color: var(--text); font-weight: 600; }
+
+/* ---- pospeškometer: na računalniku dva stolpca, na telefonu kartice po vrsti ---- */
+.acc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: start; }
+.acc-col { display: flex; flex-direction: column; min-width: 0; }
+@media (max-width: 920px) {
+  .acc-layout { display: flex; flex-direction: column; align-items: stretch; }
+  .acc-col { display: contents; }
+  .acc-live { order: 1; } .acc-meas { order: 2; } .acc-res { order: 3; } .acc-arch { order: 4; }
+}
+.acc-res { min-width: 0; }
+canvas.plot { width: 100%; display: block; }
+#accLive { height: 180px; }
+#accTime { height: 200px; }
+#accSpec { height: 210px; }
+#accDinPlot { height: 230px; }
+.legend3 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.legend3 .lg { font-weight: 600; }
+.legend3 .lg::before { content: ''; display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.lx::before { background: var(--ax-x); } .ly::before { background: var(--ax-y); } .lz::before { background: var(--ax-z); }
+.ax-x { color: var(--ax-x); font-weight: 700; } .ax-y { color: var(--ax-y); font-weight: 700; } .ax-z { color: var(--ax-z); font-weight: 700; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+button.ghost.on { border-color: var(--accent-text); color: var(--accent-text); }
+button.ghost.danger { color: var(--red); }
+.seg-sm.full { margin-top: 10px; }
+.seg-sm.full button { flex: 1; padding: 7px 6px; font-size: 14px; }
+.head-segs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+label.fld { display: block; margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+label.fld select, label.fld input { display: block; width: 100%; margin-top: 4px; }
+input[type=text] { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.inrow { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+label.fld .inrow input { margin-top: 0; flex: 1; }
+button.go { width: 100%; margin-top: 14px; padding: 13px; border-radius: 10px; background: #ffd24a; color: #000; font-weight: 700; font-size: 15px; }
+[data-theme=light] button.go { background: #f5b800; }
+button.go.busy { background: var(--btn); color: var(--text); }
+.progress { height: 6px; background: var(--panel2); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: var(--accent-text); transition: width .25s linear; }
+.metric-n { color: var(--muted); font-size: 11px; }
+.verdict { padding: 10px 12px; border-radius: 10px; font-weight: 600; margin-bottom: 12px; }
+.verdict.zA { background: rgba(76, 217, 100, .14); color: var(--green); }
+.verdict.zB { background: rgba(140, 191, 38, .15); color: var(--zB-text); }
+.verdict.zC { background: rgba(255, 140, 26, .15); color: var(--zC-text); }
+.verdict.zD { background: rgba(255, 90, 82, .15); color: var(--red); }
+.zonebar { position: relative; display: flex; height: 18px; margin: 16px 0 0; }
+.zb { color: #fff; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; overflow: hidden; }
+.zb.zA { background: #1f9d48; border-radius: 9px 0 0 9px; } .zb.zB { background: #8cbf26; }
+.zb.zC { background: #e58a00; } .zb.zD { background: #c8322b; border-radius: 0 9px 9px 0; }
+.zb-mark { position: absolute; top: -5px; width: 4px; height: 28px; background: var(--text); border-radius: 2px; transform: translateX(-2px);
+  box-shadow: 0 0 0 2px var(--panel); }
+.zb-ticks { position: relative; height: 16px; font-size: 11px; color: var(--muted); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.zb-ticks span { position: absolute; transform: translateX(-50%); }
+.zb-ticks span.u { right: 0; transform: none; }
+.tablewrap { overflow-x: auto; margin-top: 10px; }
+table.axtab { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.axtab th, .axtab td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.axtab th:first-child, .axtab td:first-child { text-align: left; }
+.axtab th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.axtab tr.units th { font-weight: 400; font-size: 11px; padding-top: 0; }
+.axtab td.bad { color: var(--red); font-weight: 700; }
+h3.sub-h { font-size: 13px; color: var(--muted); font-weight: 600; margin: 14px 0 0; }
+ul.warns, p.warns { color: var(--zC-text); font-size: 13px; line-height: 1.4; padding-left: 18px; margin: 10px 0 0; }
+#archList { max-height: 440px; overflow-y: auto; margin: 0 -6px; }
+.arch-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 6px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.arch-row:hover { background: var(--panel2); }
+.arch-row.on { border-color: var(--line); background: var(--panel2); }
+.arch-row input { margin-top: 2px; accent-color: #ffd24a; width: 18px; height: 18px; flex: 0 0 auto; }
+.arch-txt { min-width: 0; }
+.arch-name { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.tag { font-size: 10px; background: #e65100; color: #fff; border-radius: 4px; padding: 1px 5px; vertical-align: middle; font-weight: 700; }
+
+/* ---- info okno (kot v ostalih Intogrid aplikacijah) ---- */
+.modal { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+.modal-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; width: 100%; max-width: 560px;
+  max-height: 88vh; display: flex; flex-direction: column; }
+.modal-body { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.modal-card .brand { margin-bottom: 6px; }
+.card-title { font-size: 18px; font-weight: 700; }
+.dim-small { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.info-h { color: var(--muted); font-size: 12px; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .8px; }
+.info-text { font-size: 14px; line-height: 20px; white-space: pre-line; }
+.guide-row { display: flex; gap: 12px; margin-top: 14px; align-items: flex-start; }
+.guide-num { flex: 0 0 28px; height: 28px; border-radius: 14px; background: var(--yellow); color: #000; text-align: center;
+  line-height: 28px; font-weight: 800; font-size: 15px; }
+.guide-text { flex: 1; font-size: 15px; line-height: 21px; }
+button.modal-close { width: 100%; margin-top: 16px; padding: 13px; border-radius: 10px; background: var(--btn); font-size: 15px; font-weight: 600; }
 
 /* video ostane v DOM (sicer nekateri brskalniki ne dostavljajo sličic), a neviden */
 #video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 90vw;
   background: #3a1a1a; color: #ffd6d6; padding: 10px 16px; border-radius: 10px; font-size: .9rem;
-  box-shadow: 0 6px 24px rgba(0,0,0,.4); z-index: 10; }
+  box-shadow: 0 6px 24px rgba(0,0,0,.4); z-index: 30; }

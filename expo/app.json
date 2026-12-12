@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Ojačitev gibanja",
+    "name": "INTOGRID - Vibration Analyzer",
     "slug": "ojacitev-gibanja",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#0b1020",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0b0d10",
     "ios": {
       "supportsTablet": true,
       "runtimeVersion": "exposdk:58.0.0",
@@ -16,7 +16,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0b1020",
+        "backgroundColor": "#0b0d10",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

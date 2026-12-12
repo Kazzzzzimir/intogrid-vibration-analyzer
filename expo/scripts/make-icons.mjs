@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [0x0b, 0x10, 0x20];
+const BG = [0x0b, 0x0d, 0x10];   // ozadje Intogrid aplikacij
 const YELLOW = [0xff, 0xd2, 0x3f];
 const GRAY = [0x4a, 0x56, 0x80];
 const WHITE = [255, 255, 255];

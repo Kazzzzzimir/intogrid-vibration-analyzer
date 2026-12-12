@@ -1,4 +1,4 @@
-# Ojačitev gibanja – Expo aplikacija (navodila)
+# Vibration analyzer – Expo aplikacija (navodila)
 
 Ista aplikacija kot spletna različica (https://kazzzzzimir.github.io/ojacitev-gibanja/), zavita v Expo:
 stran teče v vgrajenem WebView (kot kamera pri Streli), obdelava na grafični kartici telefona (WebGL2).
@@ -12,11 +12,11 @@ Aplikacija je objavljena na Expo strežniku (projekt `@kazzzzzimir/ojacitev-giba
   ali s QR kodo na nadzorni plošči Expo (Projects → ojacitev-gibanja → Updates → zadnja posodobitev → Preview).
 - Prvi zagon potrebuje internet. Nato je aplikacija shranjena v Expo Go (»Recently opened«) in
   **deluje brez interneta**: celotna stran je vgrajena v aplikacijo.
-- Ob prvem pritisku na **📷 Kamera** iPhone vpraša za dovoljenje za kamero.
+- Aplikacija se odpre na **kameri** (zadnji); ob prvem zagonu iPhone vpraša za dovoljenje. Video ali demo izbereš z gumboma zgoraj.
 
 ## Nova različica
 
-Spletna aplikacija (`../index.html`, `../app.js`, `../mag.js`, `../demo.js`, `../style.css`) je edini vir.
+Spletna aplikacija (`../index.html`, `../app.js`, `../mag.js`, `../demo.js`, `../i18n.js`, `../style.css`, `../img/`) je edini vir.
 Po spremembi jo združi v en HTML in objavi:
 
 ```powershell

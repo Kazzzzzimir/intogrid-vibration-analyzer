@@ -1,4 +1,7 @@
-# 〰️ Ojačitev gibanja (video motion amplification)
+# 〰️ Vibration analyzer
+
+Vibracije strojev in objektov: ojačitev gibanja na videu (kamera) in meritve s pospeškometrom telefona.
+Prej »Ojačitev gibanja« – naslov strani, repozitorij in Expo slug (`ojacitev-gibanja`) so ostali enaki.
 
 PWA, ki v videu ali živi sliki kamere naredi vidna majhna nihanja (pod 1 piksel) –
 npr. nosilcev, cevi, motorjev, transformatorjev. Vsa obdelava teče v brskalniku na GPU (WebGL2).
@@ -24,11 +27,33 @@ kot ostale aplikacije. Navodila: [`expo/NAVODILA.md`](expo/NAVODILA.md).
 
 ## Funkcije
 
-- viri: video datoteka, kamera (zadnja), sintetični demo (nosilec 6 Hz, motor 14 Hz, svetilka 1,2 Hz)
+- viri: kamera (zadnja; vklopi se sama ob odprtju), video datoteka, sintetični demo (nosilec 6 Hz, motor 14 Hz, svetilka 1,2 Hz)
 - pogledi: primerjava z drsnikom, samo ojačano, drug ob drugem, samo gibanje, izvirnik
 - merilna točka (klik na sliko): časovni potek svetlosti in spekter (FFT); vlečenje po spektru izbere pas
 - frekvenca zajema za počasne posnetke (slow-mo 120/240 fps) – frekvence so v realnih Hz
 - snemanje prikaza v MP4/WebM
+- **stabilizacija z referenčno točko** (📌, `stab.js`): točki na nepremičnem delu slike sledi Lucas–Kanade
+  (zaplata 64 px, normalizacija svetlosti, grobo iskanje ob izgubi; napaka na demu ~0,015 px), sličica se premakne
+  nazaj s kubično (Catmull–Rom) interpolacijo; prikaže tresenje v px in opozori na premalo teksture
+- **opozorilo, da se telefon trese**: žiroskop (v aplikaciji expo-sensors, v brskalniku devicemotion) → kotni nemir
+  zadnje sekunde → premik slike v px (≈ kot · 0,75 · širina); nad 0,25 px opozorilo, nad 3 px močno opozorilo
+- demo s tresenjem kamere (Nastavitve → Stabilizacija slike) za preizkus
+- glava kot v ostalih Intogrid aplikacijah: info okno z navodili, svetla/temna tema, slovenščina/angleščina
+
+## Pospeškometer (vibracije)
+
+Preklop **📷 Kamera / 📳 Pospeškometer** pod naslovom. Meritev vibracij s pospeškometrom telefona:
+
+- vir: v Expo aplikaciji `expo-sensors` (iPhone ~100 Hz, Android do 200 Hz), v brskalniku DeviceMotion (~60 Hz), demo (črpalka 24,6 Hz)
+- namen **Stroj** – ISO 10816-1/20816-1 razredi I–IV in ISO 20816-3 skupini 1/2: hitrost v RMS, cone A–D, večkratniki vrtljajev 0,5×–3× (1× samodejno ali vnesen)
+- namen **Objekt** – DIN 4150-3 vrste 1–3: največja hitrost komponente pri prevladujoči frekvenci proti meji
+  (temelj; najvišje nadstropje kratkotrajno/trajno). Meja je med točkami 1/10/50/100 Hz interpolirana linearno v log f.
+- namen **Splošno** – pospešek, hitrost, pomik, spekter, vrhovi
+- analiza (`vib.js`): odstranitev trenda, Hannovi robovi, FFT z Butterworthovim pasom 4. reda, integracija v frekvenčnem
+  prostoru (v v mm/s, d v µm), Welchev spekter, opozorila (pas, vzorčenje, vrzeli, premik, šum senzorja)
+- meritve se shranijo (IndexedDB); iz označenih: **PDF poročilo** (v aplikaciji expo-print, v brskalniku tisk) in **CSV**
+
+Telefon ni umerjen merilnik – rezultati so orientacijski, pas je omejen s hitrostjo vzorčenja.
 
 ## Datoteke
 
@@ -37,6 +62,14 @@ kot ostale aplikacije. Navodila: [`expo/NAVODILA.md`](expo/NAVODILA.md).
 | `mag.js`   | WebGL2 jedro: piramida, IIR filter, fazna/linearna ojačitev    |
 | `app.js`   | viri, zanka, kontrole, merilna točka + FFT, snemanje           |
 | `demo.js`  | sintetični testni posnetek                                     |
+| `i18n.js`  | besedila SL/EN, prevod strani                                  |
+| `stab.js`  | sledenje referenčni točki (stabilizacija), tresenje iz žiroskopa |
+| `acc.js`   | pospeškometer: viri, meritev, rezultat, grafi, shranjene meritve |
+| `vib.js`   | analiza vibracij, ISO 20816, DIN 4150-3                        |
+| `vibreport.js` | PDF poročilo (HTML + SVG) in CSV                           |
+| `vibstore.js`  | shranjevanje meritev (IndexedDB)                           |
+| `plot.js`  | skupni pripomočki za grafe in izpis številk                    |
+| `logo.js`  | logotip Intogrid (SVG) za poročilo                             |
 
 Lokalni razvoj: `node serve.js 8091` → http://localhost:8091
 (kamera deluje le na `localhost` ali prek https).

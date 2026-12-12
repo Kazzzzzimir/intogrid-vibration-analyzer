@@ -3,6 +3,8 @@
 //   • motor:            14 Hz, ±0,30 px (vodoravno)
 //   • viseča svetilka:  1,2 Hz, ±0,6 px (počasno nihanje – izven privzetega pasu)
 // Dodan je šum senzorja (~2,5 sivine), da je prikaz podoben pravi kameri.
+// Po želji (shake) se trese tudi kamera: cela slika se premika ~1–2 px (5,4 Hz in 11 Hz ter počasen zdrs),
+// kar brez stabilizacije prekrije prava nihanja – za preizkus referenčne točke.
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -15,9 +17,17 @@ export const DEMO_INFO = [
 /** Merilna točka na zgornjem robu nosilca blizu konice (x, y od zgoraj levo, 0..1). */
 export const DEMO_PROBE = [400 / 640, 121 / 360];
 
+/** tresenje kamere v demu: premik cele slike [dx, dy] v px (y navzdol) ob času t */
+export function demoShake(t) {
+  const TAU = 2 * Math.PI;
+  return [1.1 * Math.sin(TAU * 5.4 * t) + 0.5 * Math.sin(TAU * 11 * t + 0.4) + 1.5 * Math.sin(0.6 * t),
+    0.8 * Math.sin(TAU * 6.3 * t + 1.1) + 0.4 * Math.sin(TAU * 9.2 * t) - 1.2 * Math.sin(0.45 * t + 0.5)];
+}
+
 export class Demo {
   constructor(w = 640, h = 360, fs = 60) {
     Object.assign(this, { w, h, fs });
+    this.shake = false;
     this.canvas = mk(w, h);
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.bg = this._background();
@@ -72,10 +82,6 @@ export class Demo {
     g.fillStyle = '#e0b62f';
     for (let x = 466; x < 612; x += 18) g.fillRect(x, 292, 9, 6);
 
-    // napis
-    g.fillStyle = 'rgba(255,255,255,0.55)';
-    g.font = '13px system-ui, -apple-system, Segoe UI, sans-serif';
-    g.fillText('DEMO · sintetični posnetek · 60 fps', 12, h - 14);
     return c;
   }
 
@@ -96,6 +102,13 @@ export class Demo {
     const d1 = 0.35 * Math.sin(TAU * 6 * t);
     const d2 = 0.30 * Math.sin(TAU * 14 * t);
     const d3 = 0.60 * Math.sin(TAU * 1.2 * t);
+    c.save();
+    if (this.shake) {
+      const [sx, sy] = demoShake(t);
+      c.fillStyle = '#272d39';
+      c.fillRect(0, 0, this.w, this.h);
+      c.translate(sx, sy);
+    }
     c.drawImage(this.bg, 0, 0);
 
     // konzolni nosilec (oblika upogiba s²(3-s)/2)
@@ -142,10 +155,18 @@ export class Demo {
     c.fillStyle = '#fff6d0';
     c.beginPath(); c.arc(0, 19, 6, 0, Math.PI); c.fill();
     c.restore();
+    c.restore();                                           // konec tresenja kamere
 
     // šum senzorja (naključni zamik -> časovno nekoreliran)
     c.globalAlpha = 0.035;
     c.drawImage(this.noise, -Math.floor(Math.random() * 97), -Math.floor(Math.random() * 61));
     c.globalAlpha = 1;
+
+    // napis (nastavi ga aplikacija, ker je odvisen od jezika); miruje, zato se ne ojača
+    if (this.label) {
+      c.fillStyle = 'rgba(255,255,255,0.55)';
+      c.font = '13px system-ui, -apple-system, Segoe UI, sans-serif';
+      c.fillText(this.label, 12, this.h - 14);
+    }
   }
 }

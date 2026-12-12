@@ -14,4 +14,4 @@ http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
-}).listen(port, () => console.log(`Ojačitev gibanja: http://localhost:${port}`));
+}).listen(port, () => console.log(`Vibration analyzer: http://localhost:${port}`));
