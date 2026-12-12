@@ -533,19 +533,36 @@ function toggleRec() {
     const type = r.mimeType || mime || 'video/webm';
     const blob = new Blob(chunks, { type });
     const d = new Date(), z = v => String(v).padStart(2, '0');
+    const name = `ojacitev-gibanja-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+    rec = null;
+    updateRec();
+    if (window.ReactNativeWebView) { sendToApp(blob, name).catch(e => toast('Posnetka ni bilo mogoče predati: ' + e.message)); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ojacitev-gibanja-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    rec = null;
-    updateRec();
   };
   r.start(1000);
   rec = r;
   updateRec();
+}
+
+/** V Expo aplikaciji (WebView) ni prenosov: posnetek pošljemo aplikaciji po kosih base64, ona ga shrani in deli. */
+async function sendToApp(blob, name) {
+  const post = m => window.ReactNativeWebView.postMessage(JSON.stringify(m));
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const b64 = u8 => {
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  post({ type: 'rec-begin', name, mime: blob.type, size: buf.length });
+  const CH = 3 * 256 * 1024;                              // večkratnik 3 -> vsak kos je samostojen base64
+  for (let i = 0; i < buf.length; i += CH) post({ type: 'rec-chunk', data: b64(buf.subarray(i, i + CH)) });
+  post({ type: 'rec-end' });
 }
 
 function updateRec() {
@@ -712,7 +729,8 @@ updateTransport();
 drawProbe();
 if (mag) mag.setParams(magParams());
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// service worker le na spletu (v Expo aplikaciji je stran vgrajena in deluje brez povezave sama po sebi)
+if ('serviceWorker' in navigator && !window.__EMBED) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // za preizkušanje iz konzole
 window.gibanje = { openBlob, startDemo, S, get mag() { return mag; }, get src() { return src; } };

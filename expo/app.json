@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Ojačitev gibanja",
+    "slug": "ojacitev-gibanja",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0b1020",
+    "ios": {
+      "supportsTablet": true,
+      "runtimeVersion": "exposdk:58.0.0",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kamera zajema sliko, v kateri se ojačijo majhna nihanja."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1020",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-sharing"
+    ],
+    "owner": "kazzzzzimir",
+    "extra": {
+      "eas": {
+        "projectId": "42ea5c2b-a32f-4e40-a5a7-582400096e28"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/42ea5c2b-a32f-4e40-a5a7-582400096e28"
+    }
+  }
+}

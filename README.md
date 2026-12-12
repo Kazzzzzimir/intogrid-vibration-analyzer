@@ -15,7 +15,12 @@ Nova različica: commit in `git push` na vejo `main` – GitHub Pages jo objavi 
 - **Linearna (Euler)** – Wu et al., *Eulerian Video Magnification* (SIGGRAPH 2012). Filtrirani koeficienti
   piramide × α se prištejejo sliki; λc omeji ojačanje finih ravni.
 
-Časovni filter je Butterworthov pasovni filter 1. reda (IIR) po slikovnih točkah – deluje sproti, brez medpomnjenja sličic.
+Časovni filter je Butterworthov pasovni filter 1. ali 2. reda (privzeto 2.; IIR) po slikovnih točkah – deluje sproti, brez medpomnjenja sličic.
+
+## Expo različica (Expo Go)
+
+Mapa [`expo/`](expo/) vsebuje Expo aplikacijo, ki to isto stran poganja v WebView – za Expo Go in EAS Update
+kot ostale aplikacije. Navodila: [`expo/NAVODILA.md`](expo/NAVODILA.md).
 
 ## Funkcije
 
