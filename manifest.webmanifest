@@ -1,0 +1,13 @@
+{
+  "name": "Ojačitev gibanja",
+  "short_name": "Gibanje",
+  "description": "Video motion amplification – vidna majhna nihanja konstrukcij in strojev.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>Ojačitev gibanja</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1><img src="icon.svg" alt="" class="logo"> Ojačitev gibanja</h1>
+    <span id="status" class="pill">ni vira</span>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="sources">
+        <label class="btn primary" title="Odpri video datoteko (MP4, MOV, WebM)">📁 Odpri video
+          <input type="file" id="fileIn" accept="video/*" hidden>
+        </label>
+        <button id="camBtn" title="Živa slika kamere (kamera mora mirovati – stativ)">📷 Kamera</button>
+        <button id="demoBtn" title="Sintetičen posnetek z znanimi nihanji">🧪 Demo</button>
+      </div>
+
+      <div class="viewer" id="viewer">
+        <canvas id="out"></canvas>
+        <div class="empty" id="empty">
+          <p><b>Odpri video</b>, vklopi <b>kamero</b> ali poženi <b>demo</b>.</p>
+          <p class="hint">Majhna nihanja (pod 1 piksel) postanejo vidna. Kamera mora biti povsem pri miru.</p>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button id="playBtn" class="icon" disabled title="Predvajaj / ustavi (preslednica)">▶</button>
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled>
+        <span id="time" class="mono">0:00 / 0:00</span>
+        <select id="speed" title="Hitrost predvajanja – počasneje, če se sličice izpuščajo">
+          <option value="1">1×</option>
+          <option value="0.5">0,5×</option>
+          <option value="0.25">0,25×</option>
+          <option value="0.125">0,125×</option>
+        </select>
+        <button id="recBtn" disabled title="Posnemi prikazano sliko v video datoteko">⏺ Snemaj</button>
+      </div>
+
+      <div class="viewbar">
+        <label>Pogled
+          <select id="view">
+            <option value="2">Primerjava (drsnik)</option>
+            <option value="0">Samo ojačano</option>
+            <option value="3">Drug ob drugem</option>
+            <option value="4">Samo gibanje</option>
+            <option value="1">Izvirnik</option>
+          </select>
+        </label>
+        <span id="stats" class="mono muted"></span>
+      </div>
+
+      <section class="probe">
+        <div class="probe-head">
+          <h2>Merilna točka</h2>
+          <span id="peak" class="mono"></span>
+          <button id="peakBtn" class="small" disabled title="Nastavi frekvenčni pas ±15 % okoli najvišjega vrha">Pas okoli vrha</button>
+        </div>
+        <canvas id="wave"></canvas>
+        <canvas id="spec"></canvas>
+        <p class="hint">Klikni na sliko, da premakneš merilno točko (najbolje na rob predmeta). Po spektru
+          <b>povleci</b>, da izbereš frekvenčni pas, ali <b>klikni</b> na vrh.</p>
+      </section>
+    </section>
+
+    <aside class="panel">
+      <h2>Nastavitve</h2>
+      <label>Metoda
+        <select id="mode">
+          <option value="0">Fazna (Riesz) – priporočeno</option>
+          <option value="1">Linearna (Euler)</option>
+        </select>
+      </label>
+
+      <label>Ojačanje α: <b><span id="alphaVal">20</span>×</b>
+        <input type="range" id="alpha" min="1" max="150" step="1" value="20">
+      </label>
+
+      <div class="field">Frekvenčni pas
+        <div class="band">
+          <input type="number" id="fl" min="0.05" step="0.1" inputmode="decimal"> –
+          <input type="number" id="fh" min="0.1" step="0.1" inputmode="decimal"> Hz
+        </div>
+      </div>
+
+      <label>Strmost filtra
+        <select id="order">
+          <option value="2">2. red – strm (loči bližnja nihanja)</option>
+          <option value="1">1. red – blag</option>
+        </select>
+      </label>
+
+      <label>Frekvenca zajema (fps kamere)
+        <select id="fs">
+          <option value="auto">samodejno</option>
+          <option>24</option><option>25</option><option>30</option><option>50</option><option>60</option>
+          <option>100</option><option>120</option><option>240</option><option>480</option><option>960</option>
+          <option value="custom">drugo …</option>
+        </select>
+      </label>
+      <input type="number" id="fsCustom" min="1" max="100000" step="any" hidden placeholder="fps">
+      <div class="hint" id="fsInfo"></div>
+
+      <label>Ločljivost obdelave (daljša stranica)
+        <select id="res">
+          <option value="320">320 px – hitro</option>
+          <option value="480">480 px</option>
+          <option value="640">640 px</option>
+          <option value="960">960 px</option>
+          <option value="1280">1280 px – počasno</option>
+        </select>
+      </label>
+
+      <label id="lambdaRow">λc – prostorska meja: <b><span id="lambdaVal">20</span> px</b>
+        <input type="range" id="lambda" min="4" max="160" step="1" value="20">
+      </label>
+
+      <label id="gainRow">Kontrast »samo gibanje«: <b><span id="gainVal">5</span>×</b>
+        <input type="range" id="gain" min="1" max="40" step="1" value="5">
+      </label>
+
+      <label class="row"><input type="checkbox" id="loop" checked> Ponavljaj video</label>
+      <button id="resetBtn" class="small">⟲ Ponastavi filter</button>
+
+      <details class="help">
+        <summary>Navodila</summary>
+        <ol>
+          <li><b>Kamera mora mirovati</b> (stativ, brez dotikanja). Gibanje kamere se ojača enako kot gibanje predmeta.</li>
+          <li>Svetloba naj bo enakomerna. Zakleni osvetlitev in ostrino (na telefonu dolg pritisk na sliko – AE/AF lock).
+            Utripanje LED/fluorescenčnih luči (100 Hz) se lahko pokaže kot lažno nihanje.</li>
+          <li>Merilno točko postavi na kontrasten rob. V spektru poišči vrh in nanj nastavi pas.</li>
+          <li>Zgornja meja pasu mora biti pod polovico fps (Nyquist). Za nihanja 25–100 Hz (motorji, transformatorji)
+            posnemi <b>počasni posnetek</b> (slow-mo 120/240 fps) in nastavi <i>frekvenco zajema</i> na dejanski fps kamere.</li>
+          <li><b>Fazna</b> metoda ojača premike brez ojačanja šuma – α 10–60. <b>Linearna</b> je primerna za majhne α;
+            λc omeji ojačanje finih podrobnosti.</li>
+          <li>Če se sličice izpuščajo (⚠), zmanjšaj hitrost predvajanja ali ločljivost obdelave.</li>
+          <li>⏺ posname natanko to, kar je prikazano (npr. primerjavo).</li>
+        </ol>
+      </details>
+    </aside>
+  </main>
+
+  <video id="video" playsinline muted></video>
+  <div id="toast" class="toast" hidden></div>
+
+  <noscript>Aplikacija potrebuje JavaScript.</noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
