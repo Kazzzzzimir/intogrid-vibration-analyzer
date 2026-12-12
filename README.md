@@ -3,6 +3,10 @@
 PWA, ki v videu ali živi sliki kamere naredi vidna majhna nihanja (pod 1 piksel) –
 npr. nosilcev, cevi, motorjev, transformatorjev. Vsa obdelava teče v brskalniku na GPU (WebGL2).
 
+**Odpri:** https://kazzzzzimir.github.io/ojacitev-gibanja/
+
+Nova različica: commit in `git push` na vejo `main` – GitHub Pages jo objavi v ~1 minuti.
+
 ## Metode
 
 - **Fazna (Riesz)** – Wadhwa et al., *Riesz Pyramids for Fast Phase-Based Video Magnification* (ICCP 2014).
