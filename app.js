@@ -4,6 +4,7 @@ import { APP_VERSION, applyI18n, deviceLang, getLang, setLang, t } from './i18n.
 import { fft, detrend } from './vib.js';
 import { FONT, FONT_B, PC, fitCanvas, hLine, label, nf, nfx, niceMax, niceStep, readPlotColors, scaleOf, tickLabel, vLine, waitText } from './plot.js';
 import { initAcc } from './acc.js';
+import { initRpm } from './rpm.js';
 import { MIN_TEXTURE, PATCH, RefTracker, gyroJitter, shakeStats } from './stab.js';
 
 const $ = id => document.getElementById(id);
@@ -474,7 +475,7 @@ function updateTransport() {
 const srcText = () => (srcLabel.key ? t(srcLabel.key) : srcLabel.text || '');
 
 function setStatus(text, cls = '', from = 'cam') {
-  if ((S.tool === 'acc') !== (from === 'acc')) return;      // v glavo piše le aktivno orodje
+  if (S.tool !== from) return;                             // v glavo piše le aktivno orodje
   const s = $('status');
   s.textContent = text;
   s.className = 'pill ' + cls;
@@ -812,6 +813,7 @@ function applyTheme() {
   readPlotColors();
   drawProbe();
   acc?.redraw();
+  rpm?.redraw();
   notifyApp();
 }
 
@@ -836,6 +838,7 @@ function relabel() {
   syncTool();
   updateStabUi();
   acc?.relabel();
+  rpm?.relabel();
   updateRec();
   updateFsInfo();
   updateStats();
@@ -848,27 +851,30 @@ function notifyApp() {
   window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'prefs', theme: themeNow(), lang: getLang() }));
 }
 
-// ---------------------------------------------------------------- orodje: kamera ali pospeškometer
+// ---------------------------------------------------------------- orodje: kamera, pospeškometer ali obrati
+const TOOLS = { cam: 'subtitle', acc: 'subtitleAcc', rpm: 'subtitleRpm' };
 function syncTool() {
   for (const b of document.querySelectorAll('#toolSeg button')) b.classList.toggle('on', b.dataset.tool === S.tool);
   const sub = $('subtitle');
-  sub.dataset.i18n = S.tool === 'acc' ? 'subtitleAcc' : 'subtitle';
+  sub.dataset.i18n = TOOLS[S.tool];
   sub.textContent = t(sub.dataset.i18n);
-  $('camView').hidden = S.tool === 'acc';
+  $('camView').hidden = S.tool !== 'cam';
 }
 
 function setTool(tool, first = false) {
   const was = S.tool;
-  S.tool = tool === 'acc' ? 'acc' : 'cam';
+  S.tool = tool in TOOLS ? tool : 'cam';
   save();
   syncTool();
-  if (S.tool === 'acc') {
+  // najprej ustavi orodje, ki ga zapuščamo (kamero lahko hkrati uporablja le eno)
+  if (S.tool !== 'acc' && (was === 'acc' || first)) acc.show(false);
+  if (S.tool !== 'rpm' && (was === 'rpm' || first)) rpm.show(false);
+  if (S.tool !== 'cam') {
     if (src) stopSource();                                   // sprosti kamero (in procesor)
     $('empty').hidden = false;
     updateTransport();
-    acc.show(true);
+    (S.tool === 'acc' ? acc : rpm).show(true);
   } else {
-    if (was === 'acc' || first) acc.show(false);
     setStatus(src ? srcText() : t('statusNone'), src ? 'on' : '');
     if (!src && !fatalErr && !/[?&]nocam\b/.test(location.search)) startCamera(true);
     drawProbe();
@@ -1048,11 +1054,13 @@ spec.addEventListener('pointerup', e => {
 });
 spec.addEventListener('pointercancel', () => { selA = selB = null; drawSpectrum(); });
 
-window.addEventListener('resize', () => { drawProbe(); acc.redraw(); });
+window.addEventListener('resize', () => { drawProbe(); acc.redraw(); rpm.redraw(); });
 for (const b of document.querySelectorAll('#toolSeg button')) b.addEventListener('click', () => { if (b.dataset.tool !== S.tool) setTool(b.dataset.tool); });
 
 // pospeškometer (acc.js): meritve vibracij, shranjene meritve, poročila
 const acc = initAcc({ S, save, setStatus: (txt, cls) => setStatus(txt, cls, 'acc'), toast, version: APP_VERSION });
+// obrati (rpm.js): tahometer s kamero, stroboskop, žiroskop
+const rpm = initRpm({ S, save, setStatus: (txt, cls) => setStatus(txt, cls, 'rpm'), toast, nocam: /[?&]nocam\b/.test(location.search) });
 
 syncVisibility();
 readPlotColors();
@@ -1068,5 +1076,5 @@ setTool(S.tool, true);
 if ('serviceWorker' in navigator && !window.__EMBED) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // za preizkušanje iz konzole
-window.gibanje = { openBlob, startDemo, startCamera, setTool, setRef, clearRef, tracker, gyro, acc, S,
+window.gibanje = { openBlob, startDemo, startCamera, setTool, setRef, clearRef, tracker, gyro, acc, rpm, S,
   get mag() { return mag; }, get src() { return src; } };

@@ -42,6 +42,7 @@ Spletni predogled: `npx expo start --web` (ista stran v iframe).
 - **Odpri video**: izbirnik odpre galerijo/datoteke. Počasne posnetke (slow-mo 120/240 sl/s) posnemi
   v aplikaciji Kamera in jih odpri tu; v nastavitvah nastavi pravo frekvenco zajema.
 - Zaslon med uporabo ostane prižgan.
+- **🔄 Obrati → Žiroskop**: podatke pošilja `expo-sensors` (`Gyroscope`, 50 Hz) prek `window.__gyro` – dovoljenje ni potrebno.
 
 ## Datoteke
 

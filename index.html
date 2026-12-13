@@ -36,6 +36,7 @@
     <div class="tool-seg" id="toolSeg" role="tablist">
       <button data-tool="cam" role="tab" data-i18n="toolCam">📷 Kamera</button>
       <button data-tool="acc" role="tab" data-i18n="toolAcc">📳 Pospeškometer</button>
+      <button data-tool="rpm" role="tab" data-i18n="toolRpm">🔄 Obrati</button>
     </div>
   </header>
   <main class="layout" id="camView">
@@ -230,6 +231,72 @@
     </div>
   </main>
 
+  <!-- obrati: kamera (svetla oznaka, stroboskop) ali žiroskop; levo slika in rezultat, desno način in nastavitve -->
+  <main class="acc-layout" id="rpmView" hidden>
+    <div class="acc-col">
+      <section class="card rpm-live">
+        <div class="card-head">
+          <h2 class="card-title" id="rpmLiveH">Slika</h2>
+          <span class="dim" id="rpmFps"></span>
+        </div>
+        <div class="viewer rpm-viewer" id="rpmViewer">
+          <canvas id="rpmOut"></canvas>
+          <div class="rpm-ovl" id="rpmOvl" hidden></div>
+          <div class="empty" id="rpmEmpty"><p data-i18n="rpmEmpty">Vklopi kamero ali poženi demo.</p></div>
+        </div>
+        <canvas id="rpmGyroPlot" class="plot" hidden></canvas>
+        <div class="btn-row">
+          <button id="rpmCamBtn" class="ghost" data-i18n="btnCam">📷 Kamera</button>
+          <button id="rpmSensBtn" class="ghost" data-i18n="rpmSensBtn" hidden>🔄 Žiroskop</button>
+          <button id="rpmDemoBtn" class="ghost" data-i18n="btnDemo">🧪 Demo</button>
+          <button id="rpmTorch" class="ghost" data-i18n="rpmTorch" hidden>🔦 Lučka</button>
+          <button id="rpmShort" class="ghost" data-i18n="rpmShort" hidden>⏱ Kratka osvetlitev</button>
+        </div>
+        <p class="hint" id="rpmSrcInfo"></p>
+      </section>
+      <section class="card rpm-res">
+        <div class="card-head"><h2 class="card-title" data-i18n="rpmResH">Rezultat</h2></div>
+        <div class="metrics" id="rpmMetrics"></div>
+        <p class="hint" id="rpmMsg"></p>
+        <div id="rpmTachoPlots">
+          <div class="rpm-sub" data-i18n="rpmSigH">Svetlost oznake (zadnji 2 s)</div>
+          <canvas id="rpmSig" class="plot"></canvas>
+          <div class="rpm-sub" data-i18n="rpmSpecH">Spekter utripanja</div>
+          <canvas id="rpmSpec" class="plot"></canvas>
+        </div>
+      </section>
+    </div>
+    <div class="acc-col side">
+      <section class="card rpm-set">
+        <h2 class="card-title" data-i18n="rpmSetH">Način merjenja</h2>
+        <div class="seg-sm full" id="rpmModeSeg">
+          <button data-m="tacho" data-i18n="rpmM_tacho">📍 Oznaka</button>
+          <button data-m="strobe" data-i18n="rpmM_strobe">⚡ Stroboskop</button>
+          <button data-m="gyro" data-i18n="rpmM_gyro">🔄 Žiroskop</button>
+        </div>
+        <p class="hint" id="rpmModeHint"></p>
+        <div id="rpmSetTacho">
+          <label class="fld"><span data-i18n="rpmMarksL">Število oznak ali lopatic na obodu</span><select id="rpmMarks"></select></label>
+          <label class="fld"><span data-i18n="rpmExpectL">Pričakovani vrtljaji (neobvezno)</span>
+            <span class="inrow"><input type="number" id="rpmExpect" min="0" step="1" inputmode="numeric"> <span class="muted">min⁻¹</span></span></label>
+          <p class="hint" id="rpmRange"></p>
+          <p class="hint" id="rpmRoiInfo"></p>
+          <div class="btn-row"><button id="rpmAutoBtn" class="ghost" data-i18n="rpmAutoBtn">✨ Samodejno poišči oznako</button></div>
+        </div>
+        <div id="rpmSetStrobe" hidden>
+          <label class="fld"><span data-i18n="rpmStrobeL">Frekvenca bliskov</span>
+            <span class="inrow"><input type="number" id="rpmStrobe" min="1" step="0.1" inputmode="decimal"> <span class="muted">min⁻¹</span></span></label>
+          <div class="step-row" id="rpmSteps"></div>
+          <label class="fld"><span><span data-i18n="rpmPhaseL">Faza</span> <b id="rpmPhaseVal"></b></span>
+            <input type="range" id="rpmPhase" min="0" max="359" step="1"></label>
+          <label class="row"><input type="checkbox" id="rpmLive"> <span data-i18n="rpmLiveL">Živa slika (za usmerjanje kamere)</span></label>
+          <div class="btn-row"><button id="rpmFromTacho" class="ghost" data-i18n="rpmFromTacho">← Prevzemi iz oznake</button></div>
+        </div>
+        <div class="btn-row"><button id="rpmToAcc" class="ghost" data-i18n="rpmToAcc">→ V meritev vibracij</button></div>
+      </section>
+    </div>
+  </main>
+
   <!-- info okno (enako v vseh Intogrid aplikacijah): logotip, naslov, različica, navodila, opis; »Zapri« je vedno spodaj -->
   <div id="infoModal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
@@ -247,6 +314,8 @@
         <div class="info-text" data-i18n="infoStab"></div>
         <div class="info-h" data-i18n="infoAccH">Pospeškometer</div>
         <div class="info-text" data-i18n="infoAcc"></div>
+        <div class="info-h" data-i18n="infoRpmH">Merilnik obratov</div>
+        <div class="info-text" data-i18n="infoRpm"></div>
         <div class="info-h" data-i18n="infoLimitsH">Omejitve</div>
         <div class="info-text" data-i18n="infoLimits"></div>
         <div class="info-h" data-i18n="infoPrivacyH">Zasebnost</div>
@@ -257,6 +326,7 @@
   </div>
 
   <video id="video" playsinline muted></video>
+  <video id="rpmVideo" playsinline muted></video>
   <div id="toast" class="toast" hidden></div>
   <noscript>Aplikacija potrebuje JavaScript.</noscript>
   <script type="module" src="app.js"></script>

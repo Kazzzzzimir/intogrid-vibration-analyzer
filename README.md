@@ -43,7 +43,7 @@ kot ostale aplikacije. Navodila: [`expo/NAVODILA.md`](expo/NAVODILA.md).
 
 ## Pospeškometer (vibracije)
 
-Preklop **📷 Kamera / 📳 Pospeškometer** pod naslovom. Meritev vibracij s pospeškometrom telefona:
+Preklop **📷 Kamera / 📳 Pospeškometer / 🔄 Obrati** pod naslovom. Meritev vibracij s pospeškometrom telefona:
 
 - vir: v Expo aplikaciji `expo-sensors` (iPhone ~100 Hz, Android do 200 Hz), v brskalniku DeviceMotion (~60 Hz), demo (črpalka 24,6 Hz)
 - namen **Stroj** – ISO 10816-1/20816-1 razredi I–IV in ISO 20816-3 skupini 1/2: hitrost v RMS, cone A–D, večkratniki vrtljajev 0,5×–3× (1× samodejno ali vnesen)
@@ -56,6 +56,23 @@ Preklop **📷 Kamera / 📳 Pospeškometer** pod naslovom. Meritev vibracij s p
 
 Telefon ni umerjen merilnik – rezultati so orientacijski, pas je omejen s hitrostjo vzorčenja.
 
+## Obrati (vrtljaji)
+
+Tri metode (`rpm.js`):
+
+- **📍 Oznaka** (tahometer s kamero): svetla/odsevna oznaka na vrtečem se delu; svetlost okna 2 × 2 celici
+  (samodejno najdeno ali tapnjeno) → Fourierova vsota prvih treh harmonikov na dejanskih časih sličic
+  (`captureTime` / `mediaTime`), zlati rez, izločitev utripanja luči (primerjava z vso sliko). Brez podatka meri do
+  0,48 · fps · 60 / oznak min⁻¹ (60 sl/s, 1 oznaka → ~1700 min⁻¹); nad tem uporabnik vnese pričakovane vrtljaje,
+  iskanje v pasu ±20 % (ožjem od fps/2), od potujenih vrhov se izbere najbližji. Natančnost po nekaj s ~0,1 %.
+- **⚡ Stroboskop**: prikažejo se le sličice v isti fazi izbrane frekvence (okno ≈ 1,5/fps obrata, ~3 osvežitve/s);
+  koraki ÷2, ±1 %, ±0,1 %, ×2, faza, »živa slika«, prevzem iz oznake. Na Androidu gumba lučka in kratka osvetlitev
+  (če ju kamera podpira). Bliskavice telefona ni (predolgi, nenatančni bliski; na iOS v brskalniku ni nadzora).
+- **🔄 Žiroskop**: telefon leži na vrtečem se delu; srednji vektor kotne hitrosti zadnjih 2 s → vrtljaji, smer
+  (gledano na zaslon), zgodovina 60 s; meja senzorja ~2000 °/s ≈ 330 min⁻¹.
+- demo: gred z odsevno oznako 1476 min⁻¹ pri 60 sl/s; gramofon 33⅓ min⁻¹ (žiroskop)
+- **→ V meritev vibracij** prenese vrtljaje v pospeškometer (namen Stroj, 1×)
+
 ## Datoteke
 
 | datoteka   | vsebina                                                        |
@@ -66,6 +83,7 @@ Telefon ni umerjen merilnik – rezultati so orientacijski, pas je omejen s hitr
 | `i18n.js`  | besedila SL/EN, prevod strani                                  |
 | `stab.js`  | sledenje referenčni točki (stabilizacija), tresenje iz žiroskopa |
 | `acc.js`   | pospeškometer: viri, meritev, rezultat, grafi, shranjene meritve |
+| `rpm.js`   | obrati: tahometer z oznako, stroboskop, žiroskop, demo          |
 | `vib.js`   | analiza vibracij, ISO 20816, DIN 4150-3                        |
 | `vibreport.js` | PDF poročilo (HTML + SVG) in CSV                           |
 | `vibstore.js`  | shranjevanje meritev (IndexedDB)                           |

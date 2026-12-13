@@ -149,6 +149,24 @@ button.ghost { background: transparent; border: 1px solid var(--line); padding: 
   .acc-live { order: 1; } .acc-meas { order: 2; } .acc-res { order: 3; } .acc-arch { order: 4; }
 }
 .acc-res { min-width: 0; }
+
+/* ---- obrati ---- */
+@media (max-width: 920px) { .rpm-live { order: 1; } .rpm-res { order: 2; } .rpm-set { order: 3; } }
+.rpm-viewer { min-height: 200px; }
+#rpmOut { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; touch-action: manipulation; cursor: crosshair; }
+.rpm-ovl { position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,.62); color: #ffd24a; font-weight: 600; font-size: 13px;
+  padding: 4px 9px; border-radius: 8px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#rpmSig { height: 110px; }
+#rpmSpec { height: 140px; }
+#rpmGyroPlot { height: 240px; }
+.rpm-sub { font-size: 12px; color: var(--muted); margin: 14px 0 4px; }
+#rpmMsg:empty { display: none; }
+#rpmMsg.warn { color: var(--zC-text); }
+.step-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.step-row button { padding: 8px 0; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rpm-set label.row { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.rpm-set label.fld input[type=range] { margin-top: 8px; }
+@media (max-width: 480px) { .tool-seg button { font-size: 12.5px; padding: 8px 2px; } }
 canvas.plot { width: 100%; display: block; }
 #accLive { height: 180px; }
 #accTime { height: 200px; }
@@ -226,8 +244,9 @@ ul.warns, p.warns { color: var(--zC-text); font-size: 13px; line-height: 1.4; pa
 button.modal-close { width: 100%; margin-top: 16px; padding: 13px; border-radius: 10px; background: var(--btn); font-size: 15px; font-weight: 600; }
 
 /* video ostane v DOM (sicer nekateri brskalniki ne dostavljajo sličic), a neviden */
-#video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
+#video, #rpmVideo { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: 90vw;
   background: #3a1a1a; color: #ffd6d6; padding: 10px 16px; border-radius: 10px; font-size: .9rem;
   box-shadow: 0 6px 24px rgba(0,0,0,.4); z-index: 30; }
+#rpmModeSeg button { white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 12.5px; }
