@@ -143,7 +143,8 @@
         </select>
       </label>
       <input type="number" id="fsCustom" min="1" max="100000" step="any" hidden placeholder="fps">
-      <div class="hint" id="fsInfo"></div>
+      <!-- tri stalne vrstice: vzorčenje, zaznana hitrost, omejitev pasu (okno ne skače, ko se dodatek pojavi) -->
+      <div class="hint fs-info" id="fsInfo"><div id="fsLine"></div><div id="fsDet"></div><div id="fsCap"></div></div>
       <label><span data-i18n="res">Ločljivost obdelave (daljša stranica)</span>
         <select id="res">
           <option value="320" data-i18n="res320">320 px – hitro</option>

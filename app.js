@@ -58,10 +58,14 @@ function applyParams(reset) {
 
 function updateFsInfo() {
   const fs = fsNow(), nyq = fs / 2;
-  let s = t('fsInfo', { fs: nf(fs), nyq: nf(nyq) });
-  if (fsDetected) s += t('fsDetected', { v: nf(fsDetected) });
-  if (+S.fh > nyq * 0.95) s += t('fsCapped', { v: nf(nyq * 0.95) });
-  $('fsInfo').textContent = s;
+  // vsak podatek v svoji vrstici s stalno rezerviranim prostorom – okno nastavitev ne skače
+  const lines = [
+    t('fsInfo', { fs: nf(fs), nyq: nf(nyq) }),
+    fsDetected ? t('fsDetected', { v: nf(fsDetected) }) : '',
+    +S.fh > nyq * 0.95 ? t('fsCapped', { v: nf(nyq * 0.95) }) : '',
+  ];
+  ['fsLine', 'fsDet', 'fsCap'].forEach((id, i) => { $(id).textContent = lines[i]; });
+  $('fsInfo').title = lines.filter(Boolean).join('\n');
 }
 
 // ---------------------------------------------------------------- obdelava sličic

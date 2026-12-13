@@ -2,7 +2,7 @@
 // V HTML:  data-i18n="ključ" (besedilo), data-i18n-html (z <b>…), data-i18n-title, data-i18n-aria.
 // {ime} v besedilu se zamenja z vrednostjo iz t(ključ, { ime }).
 
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.5.1';
 
 const SL = {
   title: 'Vibration analyzer',
@@ -59,8 +59,8 @@ const SL = {
   helpLink: 'Navodila in opis metode',
 
   fsInfo: 'Vzorčenje {fs} Hz · Nyquist {nyq} Hz',
-  fsDetected: ' · zaznan video {v} fps',
-  fsCapped: ' · zgornja meja omejena na {v} Hz',
+  fsDetected: 'Zaznan video: {v} fps',
+  fsCapped: 'Zgornja meja pasu omejena na {v} Hz',
   levels: '{n} ravni',
   fpsUnit: 'sl/s',
   dropped: 'izpuščenih {n}',
@@ -379,8 +379,8 @@ const EN = {
   helpLink: 'How to use and method',
 
   fsInfo: 'Sampling {fs} Hz · Nyquist {nyq} Hz',
-  fsDetected: ' · detected video {v} fps',
-  fsCapped: ' · upper limit capped at {v} Hz',
+  fsDetected: 'Detected video: {v} fps',
+  fsCapped: 'Upper band limit capped at {v} Hz',
   levels: '{n} levels',
   fpsUnit: 'fps',
   dropped: '{n} dropped',

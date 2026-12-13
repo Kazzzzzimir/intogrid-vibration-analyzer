@@ -115,7 +115,10 @@ button.ghost { background: transparent; border: 1px solid var(--line); padding: 
 .panel label select { display: block; width: 100%; margin-top: 4px; }
 .panel label.row { display: flex; gap: 8px; align-items: center; }
 .panel #fsCustom { width: 100%; margin-top: 4px; }
-.panel #fsInfo { margin: 4px 0 0; min-height: 1.2em; }
+.panel #fsInfo { margin: 4px 0 0; }
+/* vsaka vrstica ima svoj prostor tudi prazna in se nikoli ne prelomi */
+.fs-info > div { min-height: 1.4em; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fsCap { color: var(--zC-text); }
 .band { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); }
 .band input { width: 0; flex: 1; }
 
@@ -125,7 +128,7 @@ button.ghost { background: transparent; border: 1px solid var(--line); padding: 
 .panel-sec label.row { margin-top: 8px; }
 .btn-pair { display: flex; gap: 6px; flex-wrap: wrap; }
 .btn-pair button.on { background: #2f8fff; color: #fff; }
-#refInfo { margin-top: 6px; }
+#refInfo { margin-top: 6px; line-height: 1.4; min-height: 4.2em; }   /* do 3 vrstice – okno ne skače ob spremembi stanja */
 #refInfo.ok { color: var(--green); }
 #refInfo.warn { color: var(--zC-text); }
 #refInfo.bad { color: var(--red); }
