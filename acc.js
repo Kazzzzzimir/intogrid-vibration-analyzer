@@ -618,7 +618,6 @@ ${r.din ? `<section class="card">
     else if (!info) info = t('accSrcOff');
     $('accSrcInfo').textContent = info;
     $('accSensorBtn').classList.toggle('on', src?.kind === 'native' || src?.kind === 'motion');
-    $('accDemoBtn').classList.toggle('on', src?.kind === 'demo');
 
     const btn = $('accStart'), prog = $('accProg');
     if (rec?.phase === 'count' && now >= rec.end) { rec.phase = 'run'; rec.tStart = null; }
@@ -681,7 +680,6 @@ ${r.din ? `<section class="card">
   $('accName').addEventListener('input', e => { S.accName = e.target.value; save(); });
   $('accStart').addEventListener('click', startMeasure);
   $('accSensorBtn').addEventListener('click', () => startSensor(false));
-  $('accDemoBtn').addEventListener('click', startDemo);
   $('archPdf').addEventListener('click', () => makePdf().catch(e => toast(t('errPrint', { msg: e.message }))));
   $('archCsv').addEventListener('click', () => makeCsv().catch(e => toast(t('errPrint', { msg: e.message }))));
   $('archDel').addEventListener('click', () => deleteSel().catch(e => toast(e.message)));

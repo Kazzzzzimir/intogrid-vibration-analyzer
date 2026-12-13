@@ -18,7 +18,7 @@
       <div class="brand" role="img" aria-label="Intogrid"></div>
       <div class="head-btns">
         <button id="infoBtn" class="head-btn info" data-i18n-aria="info">i</button>
-        <button id="themeBtn" class="head-btn" data-i18n-aria="theme">☀</button>
+        <button id="themeBtn" class="head-btn" data-i18n-aria="theme">☀&#xFE0E;</button>
         <div class="lang-seg" role="group" aria-label="Jezik / Language">
           <button data-lang="sl">SL</button>
           <button data-lang="en">EN</button>
@@ -34,31 +34,30 @@
     </div>
     <!-- preklop orodja: kamera (ojačitev gibanja na videu) ali pospeškometer (vibracije) -->
     <div class="tool-seg" id="toolSeg" role="tablist">
-      <button data-tool="cam" role="tab" data-i18n="toolCam">📷 Kamera</button>
-      <button data-tool="acc" role="tab" data-i18n="toolAcc">📳 Pospeškometer</button>
-      <button data-tool="rpm" role="tab" data-i18n="toolRpm">🔄 Obrati</button>
+      <button data-tool="cam" role="tab" data-i18n="toolCam">Kamera</button>
+      <button data-tool="acc" role="tab" data-i18n="toolAcc">Pospeškometer</button>
+      <button data-tool="rpm" role="tab" data-i18n="toolRpm">Obrati</button>
     </div>
   </header>
   <main class="layout" id="camView">
     <section class="stage">
       <div class="sources">
-        <label class="btn primary" data-i18n-title="btnOpenT"><span data-i18n="btnOpen">📁 Odpri video</span>
+        <label class="btn primary" data-i18n-title="btnOpenT"><span data-i18n="btnOpen">Odpri video</span>
           <input type="file" id="fileIn" accept="video/*" hidden>
         </label>
-        <button id="camBtn" data-i18n="btnCam" data-i18n-title="btnCamT">📷 Kamera</button>
-        <button id="demoBtn" data-i18n="btnDemo" data-i18n-title="btnDemoT">🧪 Demo</button>
+        <button id="camBtn" class="ghost" data-i18n="btnCam" data-i18n-title="btnCamT">Kamera</button>
       </div>
       <div class="viewer" id="viewer">
         <canvas id="out"></canvas>
         <!-- opozorilo iz žiroskopa telefona: kamera se trese -->
         <div class="shake-warn" id="shakeWarn" role="status" hidden></div>
         <div class="empty" id="empty">
-          <p data-i18n-html="empty1"><b>Odpri video</b>, vklopi <b>kamero</b> ali poženi <b>demo</b>.</p>
+          <p data-i18n-html="empty1"><b>Odpri video</b> ali vklopi <b>kamero</b>.</p>
           <p class="hint" data-i18n="empty2">Majhna nihanja (pod 1 piksel) postanejo vidna. Kamera mora biti povsem pri miru.</p>
         </div>
       </div>
       <div class="transport">
-        <button id="playBtn" class="icon" disabled data-i18n-title="playT">▶</button>
+        <button id="playBtn" class="icon" disabled data-i18n-title="playT"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/></svg></button>
         <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled>
         <span id="time" class="mono">0:00 / 0:00</span>
         <select id="speed" data-i18n-title="speedT">
@@ -67,7 +66,7 @@
           <option value="0.25">0,25×</option>
           <option value="0.125">0,125×</option>
         </select>
-        <button id="recBtn" disabled data-i18n-title="recT">⏺ Snemaj</button>
+        <button id="recBtn" class="ghost" disabled data-i18n-title="recT">Snemaj</button>
       </div>
       <div class="viewbar">
         <label><span data-i18n="view">Pogled</span>
@@ -164,14 +163,13 @@
       <div class="panel-sec">
         <h3 data-i18n="stabH">Stabilizacija slike</h3>
         <div class="btn-pair">
-          <button id="refBtn" class="small" data-i18n="refBtn">📌 Referenčna točka</button>
-          <button id="refClear" class="small" data-i18n="refClear" hidden>✕ Odstrani</button>
+          <button id="refBtn" class="small" data-i18n="refBtn">Referenčna točka</button>
+          <button id="refClear" class="small" data-i18n="refClear" hidden>Odstrani</button>
         </div>
         <div class="hint" id="refInfo"></div>
-        <label class="row"><input type="checkbox" id="demoShake"> <span data-i18n="demoShake">Tresenje kamere v demu</span></label>
       </div>
       <label class="row"><input type="checkbox" id="loop" checked> <span data-i18n="loop">Ponavljaj video</span></label>
-      <button id="resetBtn" class="small" data-i18n="reset">⟲ Ponastavi filter</button>
+      <button id="resetBtn" class="small" data-i18n="reset">Ponastavi filter</button>
       <button id="helpBtn" class="link" data-i18n="helpLink">Navodila in opis metode</button>
     </aside>
   </main>
@@ -187,8 +185,7 @@
         <canvas id="accLive" class="plot"></canvas>
         <div class="legend3"><span class="lg lx">X</span><span class="lg ly">Y</span><span class="lg lz">Z</span><span class="dim" data-i18n="accLiveUnit">m/s², brez težnosti</span></div>
         <div class="btn-row">
-          <button id="accSensorBtn" class="ghost" data-i18n="accSensorBtn">📳 Senzor</button>
-          <button id="accDemoBtn" class="ghost" data-i18n="accDemoBtn">🧪 Demo</button>
+          <button id="accSensorBtn" class="ghost" data-i18n="accSensorBtn">Senzor</button>
         </div>
         <p class="hint" id="accSrcInfo"></p>
       </section>
@@ -214,7 +211,7 @@
         </div>
         <label class="fld"><span data-i18n="durL">Trajanje meritve</span><select id="accDur"></select></label>
         <label class="fld"><span data-i18n="nameL">Ime meritve</span><input type="text" id="accName" maxlength="80"></label>
-        <button id="accStart" class="go">▶ Začni meritev</button>
+        <button id="accStart" class="go">Začni meritev</button>
         <div class="progress" id="accProg" hidden><div></div></div>
         <p class="hint" data-i18n="accMeasHint">Po pritisku ima telefon 3 s, da se umiri. Med meritvijo se ga ne dotikaj.</p>
       </section>
@@ -222,9 +219,9 @@
         <div class="card-head"><h2 class="card-title" data-i18n="archH">Shranjene meritve</h2><span class="dim" id="archCount"></span></div>
         <div id="archList"></div>
         <div class="btn-row">
-          <button id="archPdf" class="ghost" data-i18n="btnPdf">📄 PDF poročilo</button>
-          <button id="archCsv" class="ghost" data-i18n="btnCsv">⬇ CSV</button>
-          <button id="archDel" class="ghost danger">🗑 Izbriši</button>
+          <button id="archPdf" class="ghost" data-i18n="btnPdf">PDF poročilo</button>
+          <button id="archCsv" class="ghost" data-i18n="btnCsv">CSV</button>
+          <button id="archDel" class="ghost danger">Izbriši</button>
         </div>
         <p class="hint" id="archHint"></p>
       </section>
@@ -242,15 +239,14 @@
         <div class="viewer rpm-viewer" id="rpmViewer">
           <canvas id="rpmOut"></canvas>
           <div class="rpm-ovl" id="rpmOvl" hidden></div>
-          <div class="empty" id="rpmEmpty"><p data-i18n="rpmEmpty">Vklopi kamero ali poženi demo.</p></div>
+          <div class="empty" id="rpmEmpty"><p data-i18n="rpmEmpty">Vklopi kamero in jo usmeri v vrteči se del.</p></div>
         </div>
         <canvas id="rpmGyroPlot" class="plot" hidden></canvas>
         <div class="btn-row">
-          <button id="rpmCamBtn" class="ghost" data-i18n="btnCam">📷 Kamera</button>
-          <button id="rpmSensBtn" class="ghost" data-i18n="rpmSensBtn" hidden>🔄 Žiroskop</button>
-          <button id="rpmDemoBtn" class="ghost" data-i18n="btnDemo">🧪 Demo</button>
-          <button id="rpmTorch" class="ghost" data-i18n="rpmTorch" hidden>🔦 Lučka</button>
-          <button id="rpmShort" class="ghost" data-i18n="rpmShort" hidden>⏱ Kratka osvetlitev</button>
+          <button id="rpmCamBtn" class="ghost" data-i18n="btnCam">Kamera</button>
+          <button id="rpmSensBtn" class="ghost" data-i18n="rpmSensBtn" hidden>Žiroskop</button>
+          <button id="rpmTorch" class="ghost" data-i18n="rpmTorch" hidden>Lučka</button>
+          <button id="rpmShort" class="ghost" data-i18n="rpmShort" hidden>Kratka osvetlitev</button>
         </div>
         <p class="hint" id="rpmSrcInfo"></p>
       </section>
@@ -270,9 +266,9 @@
       <section class="card rpm-set">
         <h2 class="card-title" data-i18n="rpmSetH">Način merjenja</h2>
         <div class="seg-sm full" id="rpmModeSeg">
-          <button data-m="tacho" data-i18n="rpmM_tacho">📍 Oznaka</button>
-          <button data-m="strobe" data-i18n="rpmM_strobe">⚡ Stroboskop</button>
-          <button data-m="gyro" data-i18n="rpmM_gyro">🔄 Žiroskop</button>
+          <button data-m="tacho" data-i18n="rpmM_tacho">Oznaka</button>
+          <button data-m="strobe" data-i18n="rpmM_strobe">Stroboskop</button>
+          <button data-m="gyro" data-i18n="rpmM_gyro">Žiroskop</button>
         </div>
         <p class="hint" id="rpmModeHint"></p>
         <div id="rpmSetTacho">
@@ -281,7 +277,7 @@
             <span class="inrow"><input type="number" id="rpmExpect" min="0" step="1" inputmode="numeric"> <span class="muted">min⁻¹</span></span></label>
           <p class="hint" id="rpmRange"></p>
           <p class="hint" id="rpmRoiInfo"></p>
-          <div class="btn-row"><button id="rpmAutoBtn" class="ghost" data-i18n="rpmAutoBtn">✨ Samodejno poišči oznako</button></div>
+          <div class="btn-row"><button id="rpmAutoBtn" class="ghost" data-i18n="rpmAutoBtn">Samodejno poišči oznako</button></div>
         </div>
         <div id="rpmSetStrobe" hidden>
           <label class="fld"><span data-i18n="rpmStrobeL">Frekvenca bliskov</span>
@@ -290,9 +286,9 @@
           <label class="fld"><span><span data-i18n="rpmPhaseL">Faza</span> <b id="rpmPhaseVal"></b></span>
             <input type="range" id="rpmPhase" min="0" max="359" step="1"></label>
           <label class="row"><input type="checkbox" id="rpmLive"> <span data-i18n="rpmLiveL">Živa slika (za usmerjanje kamere)</span></label>
-          <div class="btn-row"><button id="rpmFromTacho" class="ghost" data-i18n="rpmFromTacho">← Prevzemi iz oznake</button></div>
+          <div class="btn-row"><button id="rpmFromTacho" class="ghost" data-i18n="rpmFromTacho">Prevzemi iz oznake</button></div>
         </div>
-        <div class="btn-row"><button id="rpmToAcc" class="ghost" data-i18n="rpmToAcc">→ V meritev vibracij</button></div>
+        <div class="btn-row"><button id="rpmToAcc" class="ghost" data-i18n="rpmToAcc">Prenesi v meritev vibracij</button></div>
       </section>
     </div>
   </main>

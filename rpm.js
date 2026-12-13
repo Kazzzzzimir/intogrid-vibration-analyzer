@@ -645,7 +645,6 @@ export function initRpm(ctx) {
     $('rpmShort').classList.toggle('on', !!(real && cam.short));
     $('rpmCamBtn').classList.toggle('on', real);
     $('rpmSensBtn').classList.toggle('on', gy.on && gy.kind !== 'demo');
-    $('rpmDemoBtn').classList.toggle('on', camMode ? cam?.kind === 'demo' : gy.kind === 'demo');
     $('rpmEmpty').hidden = !camMode || !!cam;
     $('rpmTachoPlots').hidden = m !== 'tacho';
     for (const b of $('rpmModeSeg').children) b.classList.toggle('on', b.dataset.m === m);
@@ -676,7 +675,7 @@ export function initRpm(ctx) {
     // stroboskop: napis na sliki
     const sHz = (+S.rpmStrobe || 0) / 60;
     $('rpmOvl').hidden = m !== 'strobe' || !cam;
-    $('rpmOvl').textContent = `⚡ ${fmtRpm(+S.rpmStrobe || 0)} min⁻¹ · ${fmtHz(sHz)} Hz${S.rpmLive ? ' · ' + t('rpmLiveTag') : ''}`;
+    $('rpmOvl').textContent = `${fmtRpm(+S.rpmStrobe || 0)} min⁻¹ · ${fmtHz(sHz)} Hz${S.rpmLive ? ' · ' + t('rpmLiveTag') : ''}`;
 
     // rezultat
     let html = '', msg = '', warn = false;
@@ -855,7 +854,6 @@ export function initRpm(ctx) {
 
   for (const b of $('rpmModeSeg').children) b.addEventListener('click', () => { if (b.dataset.m !== S.rpmMode) setMode(b.dataset.m); });
   $('rpmCamBtn').addEventListener('click', () => startCam(false));
-  $('rpmDemoBtn').addEventListener('click', () => startDemo());
   $('rpmSensBtn').addEventListener('click', () => startGyro(true));
   $('rpmTorch').addEventListener('click', () => setTorch(!cam?.torch));
   $('rpmShort').addEventListener('click', () => setShort(!cam?.short));

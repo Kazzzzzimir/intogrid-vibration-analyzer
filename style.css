@@ -250,3 +250,25 @@ button.modal-close { width: 100%; margin-top: 16px; padding: 13px; border-radius
   background: #3a1a1a; color: #ffd6d6; padding: 10px 16px; border-radius: 10px; font-size: .9rem;
   box-shadow: 0 6px 24px rgba(0,0,0,.4); z-index: 30; }
 #rpmModeSeg button { white-space: nowrap; padding-left: 2px; padding-right: 2px; font-size: 12.5px; }
+
+/* ---- gumbi kot v Analizi magnetnega polja: brez ikon; glavni rumen s črnim besedilom, ostali obrobljeni ---- */
+:root, [data-theme=dark] { --accent: #ffd24a; --danger: #ff7a72; --danger-border: #5a2a28; }
+[data-theme=light] { --accent: #f5b800; --danger: #c8322b; --danger-border: #efb9b5; }
+button, .btn { background: transparent; border: 1px solid var(--line); font-size: 14px; font-weight: 600; line-height: 1.2; }
+button.head-btn, .lang-seg button, .tool-seg button, .seg-sm button, button.link { border: 0; }
+button.primary, .btn.primary, button.go { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+button.go.busy { background: transparent; border-color: var(--line); color: var(--text); }
+button.ghost { padding: 10px 14px; font-size: 14px; }
+button.small { padding: 8px 12px; font-size: 13px; }
+button.icon { width: 44px; padding: 0; align-self: stretch; }
+button.rec, button.ghost.danger { background: transparent; border-color: var(--danger-border); color: var(--danger); }
+.btn-pair button.on { background: var(--accent); border-color: var(--accent); color: #000; }
+button.modal-close { background: transparent; border: 1px solid var(--line); }
+/* vrstice gumbov enake širine, en sam gumb čez vso širino (kot v Analizi magnetnega polja) */
+.btn-row > button, .sources > .btn, .sources > button { flex: 1 1 auto; white-space: nowrap; }
+.sources > .btn, .sources > button { padding: 12px 14px; }
+.btn-pair button { flex: 1 1 auto; }
+#resetBtn { width: 100%; margin-top: 12px; }
+/* nastavitve: oznake polj kot v Analizi magnetnega polja (manjše, sivo besedilo) */
+.panel label, .panel .field { font-size: 13px; color: var(--muted); }
+.panel label b { color: var(--text); }

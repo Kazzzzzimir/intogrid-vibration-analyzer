@@ -173,7 +173,6 @@ function updateStabUi() {
   }
   info.textContent = t(key, vars);
   info.className = 'hint ' + cls;
-  $('demoShake').checked = !!S.demoShake;
 }
 
 // ---------------------------------------------------------------- tresenje telefona (žiroskop)
@@ -465,7 +464,7 @@ function togglePlay() {
 function updateTransport() {
   const pb = $('playBtn');
   pb.disabled = !src;
-  pb.textContent = playingNow() ? '⏸' : '▶';
+  pb.innerHTML = playingNow() ? ICON_PAUSE : ICON_PLAY;
   $('seek').disabled = src?.kind !== 'file';
   $('recBtn').disabled = !src;
   if (!src) $('time').textContent = '0:00 / 0:00';
@@ -808,7 +807,7 @@ const themeNow = () => S.theme || (sysLight?.matches ? 'light' : 'dark');
 function applyTheme() {
   const th = themeNow();
   document.documentElement.dataset.theme = th;
-  $('themeBtn').textContent = th === 'dark' ? '☀' : '☾';
+  $('themeBtn').textContent = (th === 'dark' ? '☀' : '☾') + '\uFE0E';    // znak, ne barvni emoji
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', th === 'dark' ? '#0b0d10' : '#f2f3f5');
   readPlotColors();
   drawProbe();
@@ -853,6 +852,10 @@ function notifyApp() {
 
 // ---------------------------------------------------------------- orodje: kamera, pospeškometer ali obrati
 const TOOLS = { cam: 'subtitle', acc: 'subtitleAcc', rpm: 'subtitleRpm' };
+// ikoni predvajanja (SVG – na iPhonu se znaka ▶ ⏸ prikažeta kot barvna emoji)
+const ICON_PLAY = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></svg>';
+
 function syncTool() {
   for (const b of document.querySelectorAll('#toolSeg button')) b.classList.toggle('on', b.dataset.tool === S.tool);
   const sub = $('subtitle');
@@ -962,13 +965,7 @@ $('refBtn').addEventListener('click', () => {
   updateStabUi();
 });
 $('refClear').addEventListener('click', clearRef);
-$('demoShake').addEventListener('change', e => {
-  S.demoShake = e.target.checked;
-  save();
-  if (src?.kind === 'demo') { src.demo.shake = S.demoShake; needReset = true; }
-});
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && placingRef) { placingRef = false; updateStabUi(); } });
-$('demoBtn').addEventListener('click', startDemo);
 $('playBtn').addEventListener('click', togglePlay);
 $('recBtn').addEventListener('click', toggleRec);
 video.addEventListener('play', updateTransport);
