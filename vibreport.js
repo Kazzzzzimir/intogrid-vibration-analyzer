@@ -12,9 +12,9 @@ const ZONE_TXT = { A: '#17803d', B: '#55800f', C: '#a85800', D: '#b3261e' };   /
 const ORD_COL = '#a86f00', BAND_COL = '#1f6feb', LIM_COL = '#e0362e';
 
 // Oznake v legendah kot majhni SVG: tiskanje v PDF ozadij (CSS background) praviloma ne izriše.
-const swLine = (c, dash = '') => `<svg class="sw" width="16" height="8" viewBox="0 0 16 8"><line x1="1" y1="4" x2="15" y2="4" stroke="${c}" stroke-width="${dash ? 1.5 : 3}" stroke-linecap="${dash ? 'butt' : 'round'}"${dash ? ` stroke-dasharray="${dash}"` : ''}/></svg>`;
-const swDot = c => `<svg class="sw" width="9" height="9" viewBox="0 0 9 9"><circle cx="4.5" cy="4.5" r="4" fill="${c}"/></svg>`;
-const swBox = c => `<svg class="sw" width="14" height="10" viewBox="0 0 14 10"><rect x="0.5" y="0.5" width="13" height="9" fill="${c}" fill-opacity="0.12" stroke="${c}" stroke-opacity="0.6"/></svg>`;
+export const swLine = (c, dash = '') => `<svg class="sw" width="16" height="8" viewBox="0 0 16 8"><line x1="1" y1="4" x2="15" y2="4" stroke="${c}" stroke-width="${dash ? 1.5 : 3}" stroke-linecap="${dash ? 'butt' : 'round'}"${dash ? ` stroke-dasharray="${dash}"` : ''}/></svg>`;
+export const swDot = c => `<svg class="sw" width="9" height="9" viewBox="0 0 9 9"><circle cx="4.5" cy="4.5" r="4" fill="${c}"/></svg>`;
+export const swBox = c => `<svg class="sw" width="14" height="10" viewBox="0 0 14 10"><rect x="0.5" y="0.5" width="13" height="9" fill="${c}" fill-opacity="0.12" stroke="${c}" stroke-opacity="0.6"/></svg>`;
 const axisLegend = () => AXES.map(k => `<span>${swLine(COL[k])}<b style="color:${COL[k]}">${k.toUpperCase()}</b></span>`).join('');
 
 export function fileStamp(d) {
@@ -22,9 +22,9 @@ export function fileStamp(d) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-const svgOpen = (W, H) => `<svg width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10" font-family="Helvetica, Arial">`;
-const txt = (x, y, s, anchor = 'end', fill = '#555', extra = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="${fill}"${extra}>${s}</text>`;
-const line = (x1, y1, x2, y2, stroke, extra = '') => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}"${extra}/>`;
+export const svgOpen = (W, H) => `<svg width="100%" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="10" font-family="Helvetica, Arial">`;
+export const txt = (x, y, s, anchor = 'end', fill = '#555', extra = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" fill="${fill}"${extra}>${s}</text>`;
+export const line = (x1, y1, x2, y2, stroke, extra = '') => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}"${extra}/>`;
 
 /** hitrost (mm/s) vseh treh osi v času; dolgi nizi kot ovojnica min–max po stolpcih */
 function timeSvg(r) {
@@ -179,8 +179,6 @@ function ordersTable(r) {
  * items: [{ meta, res }] (res = analyze(...)), urejeno po času. opts.version: različica aplikacije.
  */
 export function buildReportHtml(items, opts = {}) {
-  const now = Date.now();
-  const brand = `<div class="brand">${intogridLogoSvg(18)}<div class="app"><b>${esc(t('title'))}</b><br>v${esc(opts.version || '')}</div></div>`;
 
   const summary = items.length > 1 ? `<h2>${t('rpSummary')}</h2>
 <table class="grid"><tr><th>${t('rpMeas')}</th><th>${t('rpTime')}</th><th>${t('rpProfile')}</th><th>v RMS<br>mm/s</th><th>v ${t('thPk')}<br>mm/s</th><th>f<br>Hz</th><th>${t('rpVerdict')}</th></tr>
@@ -215,7 +213,14 @@ ${v ? `<div class="verdict z${v.cls}">${esc(v.s)}</div>` : ''}
 </div>`;
   });
 
-  return `<!DOCTYPE html><html lang="${getLang()}"><head><meta charset="utf-8"><title>${esc(t('rpTitle'))}</title><style>
+  return reportDoc({ title: t('rpTitle'), version: opts.version, body: `${summary}\n${pages.join('\n')}`, disclaimer: t('rpDisclaimer') });
+}
+
+/** samostojen HTML poročila: glava z logotipom, naslov, čas izdelave, vsebina in opomba na dnu (vibracije in zvok) */
+export function reportDoc({ title, version, body, disclaimer, extraCss = '' }) {
+  const now = Date.now();
+  const brand = `<div class="brand">${intogridLogoSvg(18)}<div class="app"><b>${esc(t('title'))}</b><br>v${esc(version || '')}</div></div>`;
+  return `<!DOCTYPE html><html lang="${getLang()}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{margin:12mm 11mm}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#222;font-size:10.5px;margin:0}
@@ -248,13 +253,12 @@ svg{display:block}
 .legend span{display:inline-flex;align-items:center;white-space:nowrap}
 .legend .u{color:#777}
 svg.sw{display:inline-block;vertical-align:middle;margin-right:5px;flex:0 0 auto}
-</style></head><body>
+${extraCss}</style></head><body>
 ${brand}
-<h1>${esc(t('rpTitle'))}</h1>
+<h1>${esc(title)}</h1>
 <div class="meta">${t('rpCreated')}: ${fmtDate(now)}</div>
-${summary}
-${pages.join('\n')}
-<div class="foot">${t('rpDisclaimer')}</div>
+${body}
+<div class="foot">${disclaimer}</div>
 </body></html>`;
 }
 

@@ -43,6 +43,10 @@ Spletni predogled: `npx expo start --web` (ista stran v iframe).
   v aplikaciji Kamera in jih odpri tu; v nastavitvah nastavi pravo frekvenco zajema.
 - Zaslon med uporabo ostane prižgan.
 - **🔄 Obrati → Žiroskop**: podatke pošilja `expo-sensors` (`Gyroscope`, 50 Hz) prek `window.__gyro` – dovoljenje ni potrebno.
+- **Zvok** je v aplikaciji skrit: trenutna izdaja nima dovoljenja za mikrofon (v `app.json` sta le kamera in pospeškometer),
+  zato ga samo posodobitev (EAS Update) ne more dodati. Za Zvok v aplikaciji je potrebna nova izdaja (`eas build`) z
+  `NSMicrophoneUsageDescription` (iOS) in `android.permission.RECORD_AUDIO` (Android), ovoj pa mora strani sporočiti
+  `window.__MIC = true` – le iz nove izdaje, nikoli iz posodobitve, ki lahko pride tudi na staro izdajo.
 
 ## Datoteke
 

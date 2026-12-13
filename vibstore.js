@@ -28,11 +28,11 @@ function db() {
 const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const done = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
 
-/** vse meritve (brez vzorcev), najnovejša prva */
-export async function listMeasurements() {
+/** meritve ene vrste (brez vzorcev), najnovejša prva: 'acc' (vibracije, privzeto) ali 'snd' (zvok) */
+export async function listMeasurements(kind = 'acc') {
   const d = await db();
   const all = d ? await req(d.transaction('meta').objectStore('meta').getAll()) : [...mem.meta.values()];
-  return all.sort((a, b) => b.ts - a.ts);
+  return all.filter(m => (m.kind || 'acc') === kind).sort((a, b) => b.ts - a.ts);
 }
 
 /** shrani meritev; vrne njen id */

@@ -1,6 +1,7 @@
 # 〰️ Vibration analyzer
 
-Vibracije strojev in objektov: ojačitev gibanja na videu (kamera) in meritve s pospeškometrom telefona.
+Vibracije strojev in objektov: ojačitev gibanja na videu (kamera), meritve s pospeškometrom telefona, merilnik obratov
+in zvok (hrup, terce, tonske komponente) z mikrofonom.
 Prej »Ojačitev gibanja«. Repozitorij in spletni naslov sta preimenovana v `intogrid-vibration-analyzer` (prej `vibration-analyzer`); lokalna mapa, Expo slug
 in ključi shranjevanja (`ojacitev-gibanja`) so ostali enaki – zato se shranjene meritve in nastavitve ohranijo.
 
@@ -72,7 +73,28 @@ Tri metode (`rpm.js`):
 - **Žiroskop**: telefon leži na vrtečem se delu; srednji vektor kotne hitrosti zadnjih 2 s → vrtljaji, smer
   (gledano na zaslon), zgodovina 60 s; meja senzorja ~2000 °/s ≈ 330 min⁻¹.
 - za razvoj demo iz konzole (`gibanje.rpm.startDemo()`): gred z odsevno oznako 1476 min⁻¹ pri 60 sl/s; gramofon 33⅓ min⁻¹ (žiroskop)
-- **→ V meritev vibracij** prenese vrtljaje v pospeškometer (namen Stroj, 1×)
+- **Prenesi v meritev vibracij** prenese vrtljaje v pospeškometer (namen Stroj, 1×)
+
+## Zvok (mikrofon)
+
+Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
+
+- zajem: `getUserMedia` brez obdelave za govor (`echoCancellation`, `noiseSuppression`, `autoGainControl` = false;
+  kar brskalnik ne izklopi, se izpiše), AudioWorklet (rezerva ScriptProcessor), bloki po 2048 vzorcev
+- nivoji: okno 4096 (Hann, 50 % prekrivanje, korak 43 ms), uteževanje A in C po IEC 61672 v frekvenčnem prostoru,
+  časovno uteževanje F (125 ms); LAeq, LAFmax/min, LAF10/90, LCeq, LZeq, LZpeak, LCeq − LAeq (nad 20 dB: izrazit
+  nizkofrekvenčni hrup). Preizkus s sinusi: 1 kHz in 8 kHz točno, 100 Hz +0,05 dB, 31,5 Hz +1,5 dB.
+- spekter: Welch, Hann, 32 768 točk (1,46 Hz pri 48 kHz); infrazvok: Butterworth 8. reda (150 Hz), decimacija na
+  ~1 kHz, 4096 točk (0,24 Hz). Terce 2 Hz–20 kHz (pod 18 Hz iz decimiranega dela).
+- tonske komponente: lokalni vrh vsaj 10 dB nad mediano okolice (±8 %) in največ 60 dB pod LZeq; oznaka n × 50 Hz
+  (do 600 Hz, brnenje transformatorjev) in »tudi v vibracijah« (vrh prikazane meritve s pospeškometrom, ±1,5 %)
+- kalibracija: prištevek dB = dBFS + cal (privzeto 105, neumerjeno); »Umeri« ga nastavi iz LAeq zadnjih 5 s in
+  vrednosti s pravega merilnika
+- shrani se le rezultat (nivoji po korakih, povprečna spektra), ne zvok; meritve so v isti IndexedDB kot vibracije
+  (`meta.kind = 'snd'`)
+- v nameščeni aplikaciji (Expo) je zavihek skrit, dokler nova izdaja z dovoljenjem za mikrofon ne nastavi `window.__MIC = true`
+- za razvoj demo iz konzole: `gibanje.snd.startDemo()`, `gibanje.snd.feedDemo(s)` (transformator 100/200/300 Hz,
+  ventilator 147,6 Hz, gred 24,6 Hz, infrazvok 12 Hz, pisk 1800 Hz)
 
 ## Datoteke
 
@@ -85,8 +107,11 @@ Tri metode (`rpm.js`):
 | `stab.js`  | sledenje referenčni točki (stabilizacija), tresenje iz žiroskopa |
 | `acc.js`   | pospeškometer: viri, meritev, rezultat, grafi, shranjene meritve |
 | `rpm.js`   | obrati: tahometer z oznako, stroboskop, žiroskop, demo          |
+| `sound.js` | zvok: nivoji A/C/Z, terce, spekter, tonske komponente            |
+| `snd.js`   | zvok: mikrofon, sprotni prikaz, meritev, kalibracija, shranjene  |
+| `sndreport.js` | PDF poročilo in CSV za zvok                                |
 | `vib.js`   | analiza vibracij, ISO 20816, DIN 4150-3                        |
-| `vibreport.js` | PDF poročilo (HTML + SVG) in CSV                           |
+| `vibreport.js` | PDF poročilo (HTML + SVG) in CSV; skupna predloga poročila |
 | `vibstore.js`  | shranjevanje meritev (IndexedDB)                           |
 | `plot.js`  | skupni pripomočki za grafe in izpis številk                    |
 | `logo.js`  | logotip Intogrid (SVG) za poročilo                             |

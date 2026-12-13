@@ -25,7 +25,7 @@ function bundleModule(name, code) {
 }
 
 // v vrstnem redu odvisnosti (vsak modul sme uvažati le iz modulov pred njim)
-const js = ['i18n', 'demo', 'mag', 'stab', 'vib', 'plot', 'logo', 'vibstore', 'vibreport', 'acc', 'rpm', 'app'].map(m => bundleModule(m, read(`${m}.js`))).join('\n');
+const js = ['i18n', 'demo', 'mag', 'stab', 'vib', 'sound', 'plot', 'logo', 'vibstore', 'vibreport', 'sndreport', 'acc', 'rpm', 'snd', 'app'].map(m => bundleModule(m, read(`${m}.js`))).join('\n');
 const script = `window.__EMBED = true;\n(() => {\n'use strict';\n${js}\n})();`.replace(/<\/script/gi, '<\\/script');
 
 // logotipa Intogrid (CSS url(img/…)) kot data URI

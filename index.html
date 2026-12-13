@@ -37,6 +37,7 @@
       <button data-tool="cam" role="tab" data-i18n="toolCam">Kamera</button>
       <button data-tool="acc" role="tab" data-i18n="toolAcc">Pospeškometer</button>
       <button data-tool="rpm" role="tab" data-i18n="toolRpm">Obrati</button>
+      <button data-tool="snd" role="tab" data-i18n="toolSnd">Zvok</button>
     </div>
   </header>
   <main class="layout" id="camView">
@@ -294,6 +295,63 @@
     </div>
   </main>
 
+  <!-- zvok: levo mikrofon v živo in rezultat, desno meritev, kalibracija in shranjene meritve (na telefonu po vrsti) -->
+  <main class="acc-layout" id="sndView" hidden>
+    <div class="acc-col">
+      <section class="card snd-live">
+        <div class="card-head">
+          <h2 class="card-title" data-i18n="sndLiveH">Mikrofon v živo</h2>
+          <span class="dim" id="sndRate"></span>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="metric-l" data-i18n="sndNow">Trenutno (LAF)</div><div class="metric-v"><span id="sndLaf">–</span><span class="metric-u"> dB(A)</span></div></div>
+          <div class="metric"><div class="metric-l">LAeq</div><div class="metric-v"><span id="sndLeq">–</span><span class="metric-u"> dB(A)</span></div><div class="metric-n" id="sndLeqN"></div></div>
+          <div class="metric"><div class="metric-l">LAFmax</div><div class="metric-v"><span id="sndMax">–</span><span class="metric-u"> dB(A)</span></div></div>
+          <div class="metric"><div class="metric-l">LCeq − LAeq</div><div class="metric-v"><span id="sndLcla">–</span><span class="metric-u"> dB</span></div><div class="metric-n" data-i18n="sndLclaN">nizke frekvence</div></div>
+        </div>
+        <canvas id="sndLive" class="plot snd-plot"></canvas>
+        <div class="legend3"><span class="lg lz">FFT (Z)</span><span class="dim" data-i18n="sndLiveLeg">osenčeno: infrazvok – pod 20 Hz je mikrofon malo občutljiv</span></div>
+        <div class="btn-row">
+          <button id="sndMicBtn" class="ghost" data-i18n="sndMicBtn">Mikrofon</button>
+          <button id="sndResetBtn" class="ghost" data-i18n="sndResetBtn">Ponastavi</button>
+        </div>
+        <p class="hint" id="sndSrcInfo"></p>
+      </section>
+      <div class="acc-res" id="sndRes"></div>
+    </div>
+    <div class="acc-col side">
+      <section class="card acc-meas">
+        <h2 class="card-title" data-i18n="accMeasH">Meritev</h2>
+        <label class="fld"><span data-i18n="durL">Trajanje meritve</span><select id="sndDur"></select></label>
+        <label class="fld"><span data-i18n="nameL">Ime meritve</span><input type="text" id="sndName" maxlength="80"></label>
+        <button id="sndStart" class="go">Začni meritev</button>
+        <div class="progress" id="sndProg" hidden><div></div></div>
+        <p class="hint" data-i18n="sndMeasHint">Po pritisku imaš 3 s, da se umakneš. Med meritvijo ne govori in se telefona ne dotikaj.</p>
+      </section>
+      <section class="card snd-cal">
+        <h2 class="card-title" data-i18n="sndCalH">Kalibracija</h2>
+        <p class="hint" id="sndCalState"></p>
+        <label class="fld"><span data-i18n="sndCalRefL">LAeq s pravega merilnika</span>
+          <span class="inrow"><input type="number" id="sndCalRef" min="20" max="140" step="0.1" inputmode="decimal"> <span class="muted">dB(A)</span></span></label>
+        <div class="btn-row">
+          <button id="sndCalBtn" class="ghost" data-i18n="sndCalBtn">Umeri</button>
+          <button id="sndCalReset" class="ghost" data-i18n="sndCalReset">Ponastavi</button>
+        </div>
+        <p class="hint" data-i18n="sndCalHint">Telefon in merilnik postavi drug ob drugega pred enakomeren vir, počakaj 10 s, vnesi LAeq z merilnika in pritisni Umeri.</p>
+      </section>
+      <section class="card acc-arch">
+        <div class="card-head"><h2 class="card-title" data-i18n="archH">Shranjene meritve</h2><span class="dim" id="sndArchCount"></span></div>
+        <div id="sndArchList"></div>
+        <div class="btn-row">
+          <button id="sndArchPdf" class="ghost" data-i18n="btnPdf">PDF poročilo</button>
+          <button id="sndArchCsv" class="ghost" data-i18n="btnCsv">CSV</button>
+          <button id="sndArchDel" class="ghost danger">Izbriši</button>
+        </div>
+        <p class="hint" id="sndArchHint"></p>
+      </section>
+    </div>
+  </main>
+
   <!-- info okno (enako v vseh Intogrid aplikacijah): logotip, naslov, različica, navodila, opis; »Zapri« je vedno spodaj -->
   <div id="infoModal" class="modal" hidden>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
@@ -313,6 +371,8 @@
         <div class="info-text" data-i18n="infoAcc"></div>
         <div class="info-h" data-i18n="infoRpmH">Merilnik obratov</div>
         <div class="info-text" data-i18n="infoRpm"></div>
+        <div class="info-h" data-i18n="infoSndH">Zvok</div>
+        <div class="info-text" data-i18n="infoSnd"></div>
         <div class="info-h" data-i18n="infoLimitsH">Omejitve</div>
         <div class="info-text" data-i18n="infoLimits"></div>
         <div class="info-h" data-i18n="infoPrivacyH">Zasebnost</div>

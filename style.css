@@ -275,3 +275,14 @@ button.modal-close { background: transparent; border: 1px solid var(--line); }
 /* nastavitve: oznake polj kot v Analizi magnetnega polja (manjše, sivo besedilo) */
 .panel label, .panel .field { font-size: 13px; color: var(--muted); }
 .panel label b { color: var(--text); }
+
+/* ---- zvok ---- */
+@media (max-width: 920px) { .snd-live { order: 1; } .snd-cal { order: 5; } }   /* telefon: v živo, meritev, rezultat, shranjene, kalibracija */
+.snd-live .metrics { margin-bottom: 10px; }
+canvas.snd-plot { height: 220px; }
+#sndRes canvas.plot { height: 220px; }
+#sndSrcInfo { min-height: 2.8em; line-height: 1.4; }      /* do 2 vrstici – kartica ne skače ob spremembi stanja */
+#sndSrcInfo.warn, #sndCalState.warn { color: var(--zC-text); }
+#sndCalState { min-height: 2.8em; line-height: 1.4; }
+.lacc::before { background: var(--accent-text); }
+.axtab th.note, .axtab td.note { text-align: left; white-space: normal; }

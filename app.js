@@ -5,6 +5,7 @@ import { fft, detrend } from './vib.js';
 import { FONT, FONT_B, PC, fitCanvas, hLine, label, nf, nfx, niceMax, niceStep, readPlotColors, scaleOf, tickLabel, vLine, waitText } from './plot.js';
 import { initAcc } from './acc.js';
 import { initRpm } from './rpm.js';
+import { initSnd } from './snd.js';
 import { MIN_TEXTURE, PATCH, RefTracker, gyroJitter, shakeStats } from './stab.js';
 
 const $ = id => document.getElementById(id);
@@ -817,6 +818,7 @@ function applyTheme() {
   drawProbe();
   acc?.redraw();
   rpm?.redraw();
+  snd?.redraw();
   notifyApp();
 }
 
@@ -828,7 +830,7 @@ function relabel() {
   $('infoVersion').textContent = t('infoVersion', { v: APP_VERSION });
   const guide = $('guide');
   guide.replaceChildren();
-  for (let i = 1; t('guide' + i) !== 'guide' + i; i++) {
+  for (let i = 1; t('guide' + i) !== 'guide' + i && (MIC_OK || i < 12); i++) {   // 12 = Zvok
     const row = document.createElement('div'), num = document.createElement('div'), txt = document.createElement('div');
     row.className = 'guide-row'; num.className = 'guide-num'; txt.className = 'guide-text';
     num.textContent = i;
@@ -842,6 +844,7 @@ function relabel() {
   updateStabUi();
   acc?.relabel();
   rpm?.relabel();
+  snd?.relabel();
   updateRec();
   updateFsInfo();
   updateStats();
@@ -855,7 +858,10 @@ function notifyApp() {
 }
 
 // ---------------------------------------------------------------- orodje: kamera, pospeškometer ali obrati
-const TOOLS = { cam: 'subtitle', acc: 'subtitleAcc', rpm: 'subtitleRpm' };
+const TOOLS = { cam: 'subtitle', acc: 'subtitleAcc', rpm: 'subtitleRpm', snd: 'subtitleSnd' };
+// Zvok potrebuje mikrofon: nameščena aplikacija (Expo) ga ima šele v novi izdaji, ki to sporoči z window.__MIC
+const MIC_OK = !window.__EMBED || window.__MIC === true;
+const toolOk = tool => tool in TOOLS && (tool !== 'snd' || MIC_OK);
 // ikoni predvajanja (SVG – na iPhonu se znaka ▶ ⏸ prikažeta kot barvna emoji)
 const ICON_PLAY = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></svg>';
@@ -870,17 +876,18 @@ function syncTool() {
 
 function setTool(tool, first = false) {
   const was = S.tool;
-  S.tool = tool in TOOLS ? tool : 'cam';
+  S.tool = toolOk(tool) ? tool : 'cam';
   save();
   syncTool();
   // najprej ustavi orodje, ki ga zapuščamo (kamero lahko hkrati uporablja le eno)
   if (S.tool !== 'acc' && (was === 'acc' || first)) acc.show(false);
   if (S.tool !== 'rpm' && (was === 'rpm' || first)) rpm.show(false);
+  if (S.tool !== 'snd' && (was === 'snd' || first)) snd.show(false);
   if (S.tool !== 'cam') {
     if (src) stopSource();                                   // sprosti kamero (in procesor)
     $('empty').hidden = false;
     updateTransport();
-    (S.tool === 'acc' ? acc : rpm).show(true);
+    ({ acc, rpm, snd })[S.tool].show(true);
   } else {
     setStatus(src ? srcText() : t('statusNone'), src ? 'on' : '');
     if (!src && !fatalErr && !/[?&]nocam\b/.test(location.search)) startCamera(true);
@@ -1055,13 +1062,23 @@ spec.addEventListener('pointerup', e => {
 });
 spec.addEventListener('pointercancel', () => { selA = selB = null; drawSpectrum(); });
 
-window.addEventListener('resize', () => { drawProbe(); acc.redraw(); rpm.redraw(); });
+window.addEventListener('resize', () => { drawProbe(); acc.redraw(); rpm.redraw(); snd.redraw(); });
+if (!MIC_OK) for (const el of document.querySelectorAll('#toolSeg [data-tool="snd"], [data-i18n="infoSndH"], [data-i18n="infoSnd"]')) el.remove();
 for (const b of document.querySelectorAll('#toolSeg button')) b.addEventListener('click', () => { if (b.dataset.tool !== S.tool) setTool(b.dataset.tool); });
 
 // pospeškometer (acc.js): meritve vibracij, shranjene meritve, poročila
 const acc = initAcc({ S, save, setStatus: (txt, cls) => setStatus(txt, cls, 'acc'), toast, version: APP_VERSION });
 // obrati (rpm.js): tahometer s kamero, stroboskop, žiroskop
 const rpm = initRpm({ S, save, setStatus: (txt, cls) => setStatus(txt, cls, 'rpm'), toast, nocam: /[?&]nocam\b/.test(location.search) });
+// zvok (snd.js): hrup, terce, tonske komponente; vrhovi prikazane meritve vibracij za primerjavo
+const snd = initSnd({
+  S, save, setStatus: (txt, cls) => setStatus(txt, cls, 'snd'), toast, version: APP_VERSION,
+  vibRef: () => {
+    const c = acc.state.cur, r = c?.res;
+    if (!r?.ok) return null;
+    return { name: c.meta.name, f: [...r.peaks.map(p => p.f), r.main?.fDom].filter(f => f > 0) };   // le izmerjeni vrhovi (redovi so pričakovane lege)
+  },
+});
 
 syncVisibility();
 readPlotColors();
@@ -1077,5 +1094,5 @@ setTool(S.tool, true);
 if ('serviceWorker' in navigator && !window.__EMBED) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // za preizkušanje iz konzole
-window.gibanje = { openBlob, startDemo, startCamera, setTool, setRef, clearRef, tracker, gyro, acc, rpm, S,
+window.gibanje = { openBlob, startDemo, startCamera, setTool, setRef, clearRef, tracker, gyro, acc, rpm, snd, S,
   get mag() { return mag; }, get src() { return src; } };
