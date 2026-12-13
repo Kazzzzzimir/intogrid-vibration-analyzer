@@ -2,7 +2,7 @@
 // V HTML:  data-i18n="ključ" (besedilo), data-i18n-html (z <b>…), data-i18n-title, data-i18n-aria.
 // {ime} v besedilu se zamenja z vrednostjo iz t(ključ, { ime }).
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 
 const SL = {
   title: 'Vibration analyzer',
@@ -284,7 +284,7 @@ const SL = {
   rpmEmpty: 'Vklopi kamero ali poženi demo.',
   rpmM_tacho: '📍 Oznaka', rpmM_strobe: '⚡ Stroboskop', rpmM_gyro: '🔄 Žiroskop',
   rpmHint_tacho: 'Na vrteči se del nalepi svetlo (odsevno) oznako, telefon postavi na stativ in v sliki tapni na oznako. Aplikacija meri, kako hitro oznaka utripa.',
-  rpmHint_strobe: 'Slika se osveži le, ko je vrteči se del vsakič v isti legi. Ko se frekvenca bliskov ujema z vrtljaji, del na sliki obstane. Začni nad pričakovano vrednostjo in jo niža: prva frekvenca, pri kateri del obstane v eni sami legi, so vrtljaji.',
+  rpmHint_strobe: 'Slika se osveži le, ko je vrteči se del vsakič v isti legi. Ko se frekvenca bliskov ujema z vrtljaji, del na sliki obstane. Začni nad pričakovano vrednostjo in jo niža: prva frekvenca, pri kateri del obstane v eni sami legi, so vrtljaji. Potrebna je močna svetloba – pri slabi kamera osvetljuje dolgo in del je zamegljen.',
   rpmHint_gyro: 'Telefon trdno položi na vrteči se del (gramofon, boben, vrtljiva miza) z zaslonom navzgor, čim bliže osi. Žiroskop meri do približno 300 min⁻¹.',
   rpmMarksL: 'Število oznak ali lopatic na obodu',
   rpmExpectL: 'Pričakovani vrtljaji (neobvezno)', rpmExpectPh: 'npr. 1480',
@@ -312,7 +312,8 @@ const SL = {
   rpmGyroLimit: 'Hitrost je blizu meje žiroskopa (~330 min⁻¹) – rezultat je lahko prenizek.',
   rpmGyroNone: 'Žiroskop ne pošilja podatkov (računalnik ali ni dovoljenja). Preizkusi demo.',
   rpmGyroTap: 'Za dostop do žiroskopa pritisni »Žiroskop«.',
-  rpmSrcCam: 'Kamera {w} × {h} · {fs} sličic/s',
+  rpmSrcCam: 'Kamera {w} × {h} · {fs} sličic/s · čas sličic: {clk}',
+  rpmClk_cap: 'zajem', rpmClk_media: 'posnetek', rpmClk_disp: 'prikaz (zglajen)',
   rpmSrcDemo: 'Demo: gred s svetlo oznako, 1476 min⁻¹, 60 sličic/s.',
   rpmSrcGyro: 'Žiroskop · {r} vzorcev/s',
   rpmSrcGyroDemo: 'Demo: telefon na gramofonu, 33⅓ min⁻¹.',
@@ -607,7 +608,7 @@ const EN = {
   rpmEmpty: 'Start the camera or the demo.',
   rpmM_tacho: '📍 Mark', rpmM_strobe: '⚡ Stroboscope', rpmM_gyro: '🔄 Gyroscope',
   rpmHint_tacho: 'Stick a bright (reflective) mark on the rotating part, put the phone on a tripod and tap the mark in the image. The app measures how fast the mark flashes.',
-  rpmHint_strobe: 'The image updates only when the rotating part is in the same position every time. When the flash rate matches the speed, the part stands still. Start above the expected value and lower it: the first rate at which the part stands still in a single position is the speed.',
+  rpmHint_strobe: 'The image updates only when the rotating part is in the same position every time. When the flash rate matches the speed, the part stands still. Start above the expected value and lower it: the first rate at which the part stands still in a single position is the speed. It needs strong light – in dim light the camera exposes for long and the part is blurred.',
   rpmHint_gyro: 'Place the phone firmly on the rotating part (turntable, drum, rotary table), screen up, as close to the axis as possible. The gyroscope measures up to about 300 rpm.',
   rpmMarksL: 'Number of marks or blades around the circumference',
   rpmExpectL: 'Expected speed (optional)', rpmExpectPh: 'e.g. 1480',
@@ -635,7 +636,8 @@ const EN = {
   rpmGyroLimit: 'Speed is close to the gyroscope limit (~330 rpm) – the result may be too low.',
   rpmGyroNone: 'The gyroscope sends no data (computer or no permission). Try the demo.',
   rpmGyroTap: 'Tap “Gyroscope” to allow access to the gyroscope.',
-  rpmSrcCam: 'Camera {w} × {h} · {fs} frames/s',
+  rpmSrcCam: 'Camera {w} × {h} · {fs} frames/s · frame time: {clk}',
+  rpmClk_cap: 'capture', rpmClk_media: 'stream', rpmClk_disp: 'display (smoothed)',
   rpmSrcDemo: 'Demo: shaft with a bright mark, 1476 rpm, 60 frames/s.',
   rpmSrcGyro: 'Gyroscope · {r} samples/s',
   rpmSrcGyroDemo: 'Demo: phone on a turntable, 33⅓ rpm.',

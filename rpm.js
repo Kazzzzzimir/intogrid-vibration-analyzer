@@ -25,6 +25,8 @@ const WIN = 8, MIN_WIN = 1.5;     // s – okno analize oznake
 const HARM = [1, 0.5, 0.33];      // uteži prvih treh harmonikov
 const SNR_MIN = 12;               // dB – pod tem ni zanesljivega utripanja
 const STROBE_HITS = 1.5;          // fazno okno stroboskopa: ~3 osvežitve/s (±9° pri 60 sl/s, ±4,5° pri 120 sl/s)
+const STROBE_GAP = 0.5;           // s – brez zadetka v oknu se prikaže najboljša sličica zadnje pol sekunde
+const CLK_N = 1200;               // sličic za glajenje ure (premica indeks → čas), največ 20 s
 const GYRO_LIM = 30;              // rad/s – blizu meje žiroskopa (2000 °/s = 34,9 rad/s)
 const DEMO_FPS = 60, DEMO_ROT = 24.6;          // demo kamere: gred 1476 min⁻¹
 const DEMO_TT = -100 / 3 / 60;                 // demo žiroskopa: gramofon 33⅓ min⁻¹, v smeri urinega kazalca
@@ -131,14 +133,14 @@ class RotorDemo {
     g.beginPath(); g.arc(0, 0, R - 15, -0.35, 0.35); g.stroke();
     g.restore();
   }
-  render(tt) {
+  render(tt, exp = 0.0008) {
     const g = this.g;
     g.drawImage(this.bg, 0, 0);
-    // osvetlitev ~1/1000 s: povprečje treh leg
-    const k = [-0.0004, 0, 0.0004];
-    for (let i = 0; i < 3; i++) {
+    // osvetlitev (privzeto ~1/1000 s): povprečje leg med odprtjem zaklopa, vsaka ~10°
+    const n = clamp(Math.ceil(exp * DEMO_ROT * 36), 3, 36);
+    for (let i = 0; i < n; i++) {
       g.globalAlpha = 1 / (i + 1);
-      this.rotor(g, 250, 184, 104, 2 * Math.PI * DEMO_ROT * (tt + k[i]));
+      this.rotor(g, 250, 184, 104, 2 * Math.PI * DEMO_ROT * (tt + exp * (i / (n - 1) - 0.5)));
     }
     g.globalAlpha = 0.015 + Math.random() * 0.02;            // šum osvetlitve
     g.fillStyle = Math.random() < 0.5 ? '#000' : '#fff';
@@ -170,7 +172,8 @@ export function initRpm(ctx) {
   let roiB = { x: 0, y: 0, auto: true, set: false };              // okno oznake (indeks leve zgornje celice)
   let res = null, fpsNow = 0;
   const hist = [];                     // zadnji rezultati oznake (raztros)
-  const strobe = { t0: NaN, lastHit: -1e9, hitTimes: [] };
+  const strobe = { t0: NaN, lastShow: -1e9, best: Infinity, bestTrue: NaN, shownTrue: NaN, hitTimes: [] };
+  const sbuf = document.createElement('canvas'), sbx = sbuf.getContext('2d');   // najboljša sličica od zadnjega prikaza
 
   // ------------------------------------------------------------ sličice
   function frame(el, w, h, tt) {
@@ -209,30 +212,34 @@ export function initRpm(ctx) {
     T[r] = tt; A[r] = sum / (AW * AH);
     nS++;
 
-    // prikaz: oznaka vsako sličico, stroboskop le v fazi
-    const mode = S.rpmMode;
-    const live = mode !== 'strobe' || S.rpmLive;
-    if (live || strobeHit(tt)) {
+    // prikaz: oznaka (in živa slika) vsako sličico, stroboskop le v fazi
+    if (S.rpmMode !== 'strobe' || S.rpmLive) {
       og.drawImage(el, 0, 0, w, h, 0, 0, outW, outH);
-      if (mode === 'tacho' || (mode === 'strobe' && S.rpmLive)) drawRoi();
-    }
+      drawRoi();
+    } else strobeFrame(el, w, h, tt);
   }
 
-  function strobeHit(tt) {
+  /** stroboskop: sličica v faznem oknu se prikaže takoj; če je ni pol sekunde, se prikaže tista z najmanjšim
+   *  faznim odmikom (izbrana faza ostane – slika ne skoči, tudi ko je frekvenca v razmerju s hitrostjo sličic) */
+  function strobeFrame(el, w, h, tt) {
     const f = (+S.rpmStrobe || 0) / 60;
-    if (!(f > 0)) return true;
     const ph = f * (tt - strobe.t0) - (+S.rpmPhase || 0) / 360;
-    const r = ph - Math.round(ph);
-    let hit = Math.abs(r) < clamp(STROBE_HITS / (fpsNow || 30), 0.012, 0.03);
-    // brez zadetka 1 s (frekvenca v razmerju s hitrostjo sličic): faza se premakne na to sličico
-    if (!hit && tt - strobe.lastHit > 1) { strobe.t0 += r / f; hit = true; }
-    if (hit) {
-      strobe.lastHit = tt;
+    const r = Math.abs(ph - Math.round(ph));
+    const late = tt - strobe.lastShow > STROBE_GAP, trueT = cam?.trueT ?? tt;
+    const show = (src, sw, sh, tTrue) => {
+      og.drawImage(src, 0, 0, sw, sh, 0, 0, outW, outH);
+      strobe.shownTrue = tTrue; strobe.lastShow = tt; strobe.best = Infinity;
       const now = performance.now();
       strobe.hitTimes.push(now);
       while (strobe.hitTimes.length && now - strobe.hitTimes[0] > 2000) strobe.hitTimes.shift();
+    };
+    if (r < clamp(STROBE_HITS / (fpsNow || 30), 0.012, 0.03) || (late && r <= strobe.best)) { show(el, w, h, trueT); return; }
+    if (late) show(sbuf, outW, outH, strobe.bestTrue);       // ta sličica začne novo obdobje
+    if (r < strobe.best) {
+      if (sbuf.width !== outW || sbuf.height !== outH) { sbuf.width = outW; sbuf.height = outH; }
+      sbx.drawImage(el, 0, 0, w, h, 0, 0, outW, outH);
+      strobe.best = r; strobe.bestTrue = trueT;
     }
-    return hit;
   }
 
   const roiAt = r => {
@@ -363,7 +370,8 @@ export function initRpm(ctx) {
   }
   function onCamStart() {
     nS = 0; res = null; hist.length = 0;
-    strobe.t0 = NaN; strobe.lastHit = -1e9; strobe.hitTimes = [];
+    strobe.t0 = NaN; strobe.lastShow = -1e9; strobe.best = Infinity; strobe.hitTimes = [];
+    clk.raw = NaN;
     setStatus(t(cam.kind === 'demo' ? 'srcDemo' : 'srcCam'), 'on');
     ui();
   }
@@ -403,14 +411,58 @@ export function initRpm(ctx) {
     }
   }
 
+  // Ura sličic, kadar brskalnik ne da časa zajema: čas prikaza poskakuje za obdelavo in osveževanje zaslona (do ~17 ms,
+  // pri 1500 min⁻¹ skoraj pol obrata), kamera pa zajema v enakih presledkih. Indeks sličice (tudi izpuščene) → čas:
+  // premica skozi zadnjih CLK_N sličic da enakomerne čase z napako pod 1 ms.
+  const clk = { raw: NaN, idx: 0, I: [], T: [], a: 0, b: 0, miss: 0, pf: NaN };
+  function camTime(t, pf) {
+    const c = clk;
+    if (!(Math.abs(t - c.raw) <= 1)) { Object.assign(c, { raw: t, idx: 0, I: [0], T: [t], a: t, b: 0, miss: 0, pf }); return t; }
+    if (t <= c.raw) return c.b > 0 ? c.a + c.b * c.idx : c.raw;   // ista sličica: frame() jo izpusti
+    let P = c.b;
+    if (!(P > 0)) {                                         // začetek: mediana presledkov
+      const d = [t - c.raw];
+      for (let i = 1; i < c.T.length; i++) d.push(c.T[i] - c.T[i - 1]);
+      P = median(d);
+    }
+    // število sličic od prejšnje: iz presledka (ne iz napovedi premice, ki sledi počasnemu lezenju zakasnitve)
+    const q = (t - c.raw) / P;
+    let k = Math.max(1, Math.round(q));
+    // števec prikazanih sličic je zanesljivejši od presledka, ki pri 30 sl/s na 60 Hz zaslonu niha za pol sličice
+    const d = pf - c.pf;
+    if (d >= 1 && Math.abs(q - d) < 0.75) k = d;
+    c.pf = pf;
+    // kamera je spremenila hitrost sličic (npr. pri slabi svetlobi): ura začne znova
+    c.miss = c.b > 0 && Math.abs(q - k) > 0.45 ? c.miss + 1 : 0;
+    if (c.miss > 8) { Object.assign(c, { raw: t, idx: 0, I: [0], T: [t], a: t, b: 0, miss: 0, pf }); return t; }
+    c.idx += k;
+    c.raw = t;
+    c.I.push(c.idx); c.T.push(t);
+    while (c.I.length > CLK_N || t - c.T[0] > 20) { c.I.shift(); c.T.shift(); }
+    const n = c.I.length;
+    if (n < 12) return t;
+    const i0 = c.I[0], t0 = c.T[0];
+    let si = 0, st = 0, sii = 0, sit = 0;
+    for (let k = 0; k < n; k++) { const i = c.I[k] - i0, x = c.T[k] - t0; si += i; st += x; sii += i * i; sit += i * x; }
+    const b = (n * sit - si * st) / (n * sii - si * si);
+    if (!(b > 0)) return t;
+    c.b = b;
+    c.a = t0 + (st - b * si) / n - b * i0;
+    return c.a + b * c.idx;
+  }
+
   function onVFC(now, meta) {
     if (cam?.kind !== 'camera') return;
     cam.vfc = video.requestVideoFrameCallback(onVFC);
-    // čas zajema (Chrome), sicer čas v posnetku, če narašča, sicer čas prikaza
+    // čas zajema, sicer čas v posnetku, če narašča, sicer zglajen čas prikaza
     let tt;
-    if (meta.captureTime > 0) tt = meta.captureTime / 1000;
-    else if (cam.media !== false && meta.mediaTime > cam.lastMedia) { tt = meta.mediaTime; cam.media = true; }
-    else { if (cam.media) { nS = 0; hist.length = 0; } cam.media = false; tt = now / 1000; }
+    if (meta.captureTime > 0) { tt = meta.captureTime / 1000; cam.clock = 'cap'; }
+    else if (cam.media !== false && meta.mediaTime > cam.lastMedia) { tt = meta.mediaTime; cam.media = true; cam.clock = 'media'; }
+    else {
+      if (cam.media) { nS = 0; hist.length = 0; clk.raw = NaN; strobe.t0 = NaN; }
+      cam.media = false; cam.clock = 'disp';
+      tt = camTime(now / 1000, meta.presentedFrames);
+    }
     cam.lastMedia = meta.mediaTime;
     frame(video, video.videoWidth, video.videoHeight, tt);
   }
@@ -463,6 +515,7 @@ export function initRpm(ctx) {
     // faza ostane zvezna: del na sliki se ob spremembi ne premakne
     if (nS && Number.isFinite(strobe.t0)) { const tl = T[(nS - 1) % RING]; strobe.t0 = tl - fOld * (tl - strobe.t0) / fNew; }
     S.rpmStrobe = Math.round(v * 100) / 100;
+    strobe.best = Infinity;
     save();
     $('rpmStrobe').value = S.rpmStrobe;
     ui();
@@ -605,7 +658,7 @@ export function initRpm(ctx) {
     const fps = cam ? (fpsNow || (cam.kind === 'demo' ? DEMO_FPS : 0)) : 0;
     let srcInfo = '';
     if (camMode && cam?.kind === 'demo') srcInfo = t('rpmSrcDemo');
-    else if (camMode && real) srcInfo = t('rpmSrcCam', { w: video.videoWidth, h: video.videoHeight, fs: fps ? nf(fps, 0) : '…' });
+    else if (camMode && real) srcInfo = t('rpmSrcCam', { w: video.videoWidth, h: video.videoHeight, fs: fps ? nf(fps, 0) : '…', clk: t('rpmClk_' + (cam.clock || 'disp')) });
     else if (!camMode && gy.kind === 'demo') srcInfo = t('rpmSrcGyroDemo');
     else if (!camMode && gy.on && gy.res?.rate) srcInfo = t('rpmSrcGyro', { r: nf(gy.res.rate, 0) });
     $('rpmSrcInfo').textContent = srcInfo;
@@ -795,7 +848,7 @@ export function initRpm(ctx) {
       else if (cam) setStatus(t(cam.kind === 'demo' ? 'srcDemo' : 'srcCam'), 'on');
     }
     // stroboskop začne s pravo sliko (zadnja sličica ostane do prvega bliska)
-    strobe.lastHit = -1e9;
+    strobe.lastShow = -1e9;
     ui();
     drawPlots();
   }
@@ -831,7 +884,7 @@ export function initRpm(ctx) {
   $('rpmSteps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setStrobe((+S.rpmStrobe || 1) * +b.dataset.k); });
   const ph = $('rpmPhase');
   ph.value = S.rpmPhase;
-  ph.addEventListener('input', () => { S.rpmPhase = +ph.value; save(); strobe.lastHit = -1e9; ui(); });
+  ph.addEventListener('input', () => { S.rpmPhase = +ph.value; save(); strobe.best = Infinity; ui(); });
   const live = $('rpmLive');
   live.checked = !!S.rpmLive;
   live.addEventListener('change', () => { S.rpmLive = live.checked; save(); ui(); });
@@ -875,9 +928,19 @@ export function initRpm(ctx) {
   return {
     show, relabel, redraw: drawPlots, startDemo, startCam, setMode, setStrobe,
     // za preizkušanje iz konzole: n demo sličic takoj (neodvisno od hitrosti animacije), nato analiza
-    _step(n) {
+    _step(n, { fps = DEMO_FPS, clock = 'exact', exp = 0.0008 } = {}) {
       if (cam?.kind !== 'demo') return;
-      for (let k = 0; k < n; k++) { const tt = cam.n / DEMO_FPS; cam.demo.render(tt); frame(cam.demo.canvas, cam.demo.w, cam.demo.h, tt); cam.n++; }
+      for (let k = 0; k < n; k++) {
+        const tt = cam.n / fps;
+        cam.demo.render(tt, exp);
+        cam.trueT = tt;
+        // 'vsync': čas prikaza – naslednje osveževanje zaslona (60 Hz) po obdelavi 8–14 ms; dve v istem osveževanju → ena izpade
+        const rep = clock === 'vsync' ? Math.ceil((tt + 0.008 + Math.random() * 0.006) * 60) / 60 + 10 : tt;
+        if (clock === 'vsync' && rep > (cam.lastRep ?? -1)) { cam.lastRep = rep; cam.pf = (cam.pf ?? 0) + 1; }
+        frame(cam.demo.canvas, cam.demo.w, cam.demo.h, clock === 'vsync' ? camTime(rep, cam.pf) : rep);
+        cam.n++;
+      }
+      cam.trueT = undefined;
       cam.start = performance.now() - cam.n / DEMO_FPS * 1000;
       tick();
     },
