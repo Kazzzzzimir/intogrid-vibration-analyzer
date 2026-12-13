@@ -1,12 +1,13 @@
 # 〰️ Vibration analyzer
 
 Vibracije strojev in objektov: ojačitev gibanja na videu (kamera) in meritve s pospeškometrom telefona.
-Prej »Ojačitev gibanja« – naslov strani, repozitorij in Expo slug (`ojacitev-gibanja`) so ostali enaki.
+Prej »Ojačitev gibanja«. Repozitorij in spletni naslov sta preimenovana v `vibration-analyzer`; lokalna mapa, Expo slug
+in ključi shranjevanja (`ojacitev-gibanja`) so ostali enaki – zato se shranjene meritve in nastavitve ohranijo.
 
 PWA, ki v videu ali živi sliki kamere naredi vidna majhna nihanja (pod 1 piksel) –
 npr. nosilcev, cevi, motorjev, transformatorjev. Vsa obdelava teče v brskalniku na GPU (WebGL2).
 
-**Odpri:** https://kazzzzzimir.github.io/ojacitev-gibanja/
+**Odpri:** https://kazzzzzimir.github.io/vibration-analyzer/
 
 Nova različica: commit in `git push` na vejo `main` – GitHub Pages jo objavi v ~1 minuti.
 

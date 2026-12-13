@@ -1,6 +1,6 @@
 # Vibration analyzer – Expo aplikacija (navodila)
 
-Ista aplikacija kot spletna različica (https://kazzzzzimir.github.io/ojacitev-gibanja/), zavita v Expo:
+Ista aplikacija kot spletna različica (https://kazzzzzimir.github.io/vibration-analyzer/), zavita v Expo:
 stran teče v vgrajenem WebView (kot kamera pri Streli), obdelava na grafični kartici telefona (WebGL2).
 
 ## Zagon na iPhonu brez računalnika (EAS Update)
