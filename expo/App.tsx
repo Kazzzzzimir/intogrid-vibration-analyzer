@@ -89,17 +89,17 @@ function Main() {
   const startAcc = useCallback(async () => {
     stopAcc();
     if (!(await Accelerometer.isAvailableAsync().catch(() => false))) { toPage({ err: 'na' }); return; }
-    // čim hitreje: iOS ~100 Hz (interval v s, 0.001 = najhitreje), Android do 200 Hz (5 ms; več zahteva posebno dovoljenje)
-    Accelerometer.setUpdateInterval(Platform.OS === 'ios' ? 0.001 : 5);
+    // čim hitreje (interval v ms na obeh sistemih): iOS do ~100 Hz, Android do 200 Hz (5 ms; več zahteva posebno dovoljenje)
+    Accelerometer.setUpdateInterval(Platform.OS === 'ios' ? 1 : 5);
     let buf: number[] = [];
     const sub = Accelerometer.addListener(m => { buf.push(m.timestamp, m.x, m.y, m.z); });
-    // vzorci v paketih po ~100 ms (t v s, x/y/z v g), da WebView ni preobremenjen
+    // vzorci v paketih po ~50 ms (t v s, x/y/z v g): graf teče gladko, WebView ni preobremenjen
     const id = setInterval(() => {
       if (!buf.length) return;
       const s = buf;
       buf = [];
       toPage({ s });
-    }, 100);
+    }, 50);
     acc.current = { remove: () => { sub.remove(); clearInterval(id); } };
   }, [stopAcc, toPage]);
 
@@ -113,8 +113,8 @@ function Main() {
   const startGyro = useCallback(async () => {
     stopGyro();
     if (!(await Gyroscope.isAvailableAsync().catch(() => false))) { inject('__gyro', { err: 'na' }); return; }
-    // ~50 Hz zadošča za tresenje roke in stativa (interval: iOS v s, Android v ms)
-    Gyroscope.setUpdateInterval(Platform.OS === 'ios' ? 0.02 : 20);
+    // 10 ms ≈ 100 Hz (enota je ms na obeh sistemih; iPhone hitreje kot 100 Hz ne pošilja)
+    Gyroscope.setUpdateInterval(10);
     let buf: number[] = [];
     const sub = Gyroscope.addListener(m => { buf.push(m.timestamp, m.x, m.y, m.z); });   // rad/s
     const id = setInterval(() => {
@@ -122,7 +122,7 @@ function Main() {
       const s = buf;
       buf = [];
       inject('__gyro', { s });
-    }, 200);
+    }, 50);                                                    // paketi na 50 ms: graf obratov teče gladko
     gyro.current = { remove: () => { sub.remove(); clearInterval(id); } };
   }, [stopGyro, inject]);
 
@@ -200,6 +200,8 @@ function Main() {
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           mediaCapturePermissionGrantType="grant"
+          // Zvok: aplikacija ima mikrofon (Expo Go ga ima vgrajenega, lastna izdaja prek app.json); Android vpraša ob prvi uporabi
+          injectedJavaScriptBeforeContentLoaded={MIC_FLAG}
           allowFileAccess
           bounces={false}
           overScrollMode="never"
@@ -233,6 +235,9 @@ async function share(uri: string, mimeType: string, UTI: string | undefined, dia
 function fail(title: string, e: unknown) {
   Alert.alert(title, e instanceof Error ? e.message : String(e));
 }
+
+/** stran pokaže zavihek Zvok le, če ovoj sporoči, da ima mikrofon (app.js: MIC_OK) */
+const MIC_FLAG = 'window.__MIC = true; true;';
 
 const s = StyleSheet.create({
   root: { flex: 1 },

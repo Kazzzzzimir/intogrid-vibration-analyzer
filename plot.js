@@ -41,7 +41,7 @@ export function readPlotColors() {
   Object.assign(PC, {
     grid: v('--grid'), muted: v('--muted'), faded: v('--faded'), accent: v('--accent-text'), text: v('--text'),
     band: v('--plot-band'), bandLine: v('--plot-band-line'), sel: v('--plot-sel'),
-    x: v('--ax-x'), y: v('--ax-y'), z: v('--ax-z'),
+    x: v('--ax-x'), y: v('--ax-y'), z: v('--ax-z'), panel: v('--panel'),
   });
 }
 
@@ -94,6 +94,25 @@ export function label(g, s, x, y, align, color = PC.muted) { g.fillStyle = color
 export function waitText(g, w, y, msg) { label(g, msg, w / 2, y, 'center'); }
 
 /**
+ * Uskladitev ure senzorja z uro zaslona (performance.now() v s). Vzorci pridejo v paketih (aplikacija: vsakih 50 ms),
+ * zato graf, ki se premika le ob paketu, poskakuje. off = najmanjša zakasnitev (najnovejši vzorec v paketu);
+ * čas na zaslonu = t + off, desni rob grafa = zdaj − SYNC_LAG – graf teče gladko ob vsakem osveževanju.
+ */
+export const SYNC_LAG = 0.1;
+export function clockSync() {
+  let off = null;
+  return {
+    seen(tt) {
+      const d = performance.now() / 1000 - tt;
+      if (off === null || d < off || d - off > 2) off = d;       // nova ura ali zastoj: začne znova
+      else off += (d - off) * 0.002;                            // počasi sledi lezenju ure
+    },
+    get off() { return off; },
+    reset() { off = null; },
+  };
+}
+
+/**
  * Dolg niz vzorcev kot črta: pri več vzorcih kot pikslov nariše za vsak stolpec min–max (ovojnica),
  * sicer navadno lomljenko. X(i) in Y(v) pretvorita indeks in vrednost v piksle.
  */
@@ -117,4 +136,102 @@ export function drawSeries(g, data, i0, i1, X, Y) {
     }
   }
   g.stroke();
+}
+
+// ---------------------------------------------------------------- slap (spektrogram)
+const hexRgb = h => {
+  let s = String(h || '').trim().replace('#', '');
+  if (s.length === 3) s = s.replace(/./g, c => c + c);
+  const n = parseInt(s, 16);
+  return s.length === 6 && Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : null;
+};
+
+/**
+ * barvna lestvica slapa (256 barv RGB): en odtenek – modra, svetlost monotona. Tiho se zlije z ozadjem bg,
+ * glasno je na temni podlagi svetlo, na svetli temno.
+ */
+export function wfLut(bg) {
+  const b = hexRgb(bg) || [21, 24, 29], dark = 0.2126 * b[0] + 0.7152 * b[1] + 0.0722 * b[2] < 128;
+  const st = [b, ...(dark ? ['#0e3d7e', '#1b64be', '#338ced', '#84b9f3', '#e6f1fe'] : ['#cce3fd', '#6aabf1', '#2370cd', '#0f4a96', '#0a2a5c']).map(hexRgb)];
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const u = (i / 255) * (st.length - 1), k = Math.min(st.length - 2, Math.floor(u)), f = u - k;
+    for (let j = 0; j < 3; j++) lut[i * 3 + j] = st[k][j] + (st[k + 1][j] - st[k][j]) * f;
+  }
+  return lut;
+}
+
+let wfCnv = null, barCnv = null;
+/**
+ * slap: frekvenca vodoravno (log, poravnano z grafom FFT: levo 38, desno 8 px), čas navpično – najnovejše zgoraj,
+ * barva = nivo med bot in top (dB). Spodaj oznake frekvenc in barvna lestvica. Več vrstic na piksel: največja.
+ * o: { rows: i => vrstica dB (NaN = ni podatka; 0 = najstarejša), n, nc, rate (vrstic/s), span (višina v s),
+ *      live (čas kot −s do zdaj, sicer od začetka meritve), add, off (prištevek po stolpcih), top, bot, unit,
+ *      fmin, fmax, infra, ticks, col: { lut, grid, text, band }, empty }
+ */
+export function paintWf(g, w, h, o) {
+  const L = 38, R = 8, T = 6, B = 34, W = w - L - R, H = h - T - B, nc = o.nc, lut = o.col.lut;
+  const X = f => L + (Math.log10(f / o.fmin) / Math.log10(o.fmax / o.fmin)) * W;
+  const cap = Math.max(1, Math.round(o.span * o.rate)), m = Math.min(o.n, cap);
+  if (m > 0) {
+    const k = Math.max(1, Math.ceil(m / Math.max(1, 2 * H))), mo = Math.ceil(m / k);
+    if (!wfCnv) wfCnv = document.createElement('canvas');
+    if (wfCnv.width !== nc || wfCnv.height !== mo) { wfCnv.width = nc; wfCnv.height = mo; }
+    const cg = wfCnv.getContext('2d'), img = cg.createImageData(nc, mo), d = img.data, acc = new Float32Array(nc);
+    const sc = 255 / (o.top - o.bot), add = o.add || 0, off = o.off;
+    for (let r = 0; r < mo; r++) {                         // r = 0: najnovejše (zgoraj)
+      acc.fill(-Infinity);
+      const i1 = o.n - 1 - r * k, i0 = Math.max(o.n - m, i1 - k + 1);
+      for (let i = i1; i >= i0; i--) { const row = o.rows(i); for (let c = 0; c < nc; c++) if (row[c] > acc[c]) acc[c] = row[c]; }
+      for (let c = 0; c < nc; c++) {
+        const j = (r * nc + c) * 4, v = acc[c];
+        if (v === -Infinity) { d[j + 3] = 0; continue; }
+        const q = Math.max(0, Math.min(255, Math.round((v + add + (off ? off[c] : 0) - o.bot) * sc))) * 3;
+        d[j] = lut[q]; d[j + 1] = lut[q + 1]; d[j + 2] = lut[q + 2]; d[j + 3] = 255;
+      }
+    }
+    cg.putImageData(img, 0, 0);
+    g.save();
+    g.imageSmoothingEnabled = true;
+    g.drawImage(wfCnv, 0, 0, nc, mo, L, T, W, (H * m) / cap);
+    g.restore();
+  }
+  // mreža frekvenc (poravnana s FFT), meja infrazvoka črtkano
+  g.lineWidth = 1;
+  const yb = T + H + 13;
+  for (const f of o.ticks) {
+    if (f < o.fmin || f > o.fmax) continue;
+    const x = X(f);
+    g.strokeStyle = o.col.grid;
+    if (f !== o.infra) { g.globalAlpha = 0.3; vLine(g, x, T, T + H); g.globalAlpha = 1; }
+    vLine(g, x, T + H, T + H + 3);
+    label(g, f >= 1000 ? `${f / 1000}k` : String(f), x, yb, f === o.fmin ? 'left' : 'center', o.col.text);
+  }
+  label(g, '[Hz]', L - 4, yb, 'right', o.col.text);
+  if (o.infra) { g.strokeStyle = o.col.band; g.setLineDash([3, 3]); vLine(g, X(o.infra), T, T + H); g.setLineDash([]); }
+  g.strokeStyle = o.col.grid;
+  g.strokeRect(L + 0.5, T + 0.5, W - 1, H - 1);
+  // čas: živo 0 zgoraj (zdaj), meritev 0 spodaj (začetek)
+  const st = niceStep(o.span, 3);
+  for (let s = 0; s <= o.span + 1e-9; s += st) {
+    const y = o.live ? T + (s / o.span) * H : T + H - (s / o.span) * H, last = s + st > o.span + 1e-9;
+    g.strokeStyle = o.col.grid;
+    hLine(g, L - 3, L, y);
+    label(g, tickLabel(o.live ? -s : s) + (last ? ' s' : ''), L - 5, Math.max(T + 8, Math.min(T + H, y + 4)), 'right', o.col.text);
+  }
+  if (!m) label(g, o.empty || '', L + W / 2, T + H / 2 + 4, 'center', o.col.text);
+  // barvna lestvica
+  const bw = Math.max(20, W - 52), by = h - 11;
+  if (!barCnv) { barCnv = document.createElement('canvas'); barCnv.width = 256; barCnv.height = 1; }
+  const bc = barCnv.getContext('2d'), bi = bc.createImageData(256, 1);
+  for (let i = 0; i < 256; i++) { bi.data[i * 4] = lut[i * 3]; bi.data[i * 4 + 1] = lut[i * 3 + 1]; bi.data[i * 4 + 2] = lut[i * 3 + 2]; bi.data[i * 4 + 3] = 255; }
+  bc.putImageData(bi, 0, 0);
+  g.save();
+  g.imageSmoothingEnabled = true;
+  g.drawImage(barCnv, L, by, bw, 7);
+  g.restore();
+  g.strokeStyle = o.col.grid;
+  g.strokeRect(L + 0.5, by + 0.5, bw - 1, 6);
+  label(g, tickLabel(o.bot), L - 5, h - 4, 'right', o.col.text);
+  label(g, `${tickLabel(o.top)} ${o.unit || 'dB'}`, L + bw + 4, h - 4, 'left', o.col.text);
 }

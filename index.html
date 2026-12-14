@@ -183,11 +183,12 @@
         <div class="card-head">
           <h2 class="card-title" data-i18n="accLiveH">Senzor v živo</h2>
           <span class="dim" id="accRate">m/s²</span>
+          <div class="head-segs"><div class="seg-sm" id="accSpan"><button data-s="2">2 s</button><button data-s="10">10 s</button><button data-s="60">60 s</button></div></div>
         </div>
         <canvas id="accLive" class="plot"></canvas>
-        <div class="legend3"><span class="lg lx">X</span><span class="lg ly">Y</span><span class="lg lz">Z</span><span class="dim" data-i18n="accLiveUnit">m/s², brez težnosti</span></div>
+        <div class="legend3"><button class="lg lx" data-ax="x">X</button><button class="lg ly" data-ax="y">Y</button><button class="lg lz" data-ax="z">Z</button><span class="dim" data-i18n="accLiveUnit">m/s², brez težnosti</span></div>
         <div class="btn-row">
-          <button id="accSensorBtn" class="ghost" data-i18n="accSensorBtn">Senzor</button>
+          <button id="accSensorBtn" class="ghost">Začni</button>
         </div>
         <p class="hint" id="accSrcInfo"></p>
       </section>
@@ -237,6 +238,10 @@
         <div class="card-head">
           <h2 class="card-title" id="rpmLiveH">Slika</h2>
           <span class="dim" id="rpmFps"></span>
+          <div class="head-segs">
+            <div class="seg-sm" id="rpmGyroSeg" hidden><button data-v="speed" data-i18n="rpmGyroSpeed">Hitrost</button><button data-v="axes" data-i18n="rpmGyroAxes">Osi</button></div>
+            <div class="seg-sm" id="rpmGyroSpan" hidden><button data-s="2">2 s</button><button data-s="10">10 s</button><button data-s="60">60 s</button></div>
+          </div>
         </div>
         <div class="viewer rpm-viewer" id="rpmViewer">
           <canvas id="rpmOut"></canvas>
@@ -244,9 +249,10 @@
           <div class="empty" id="rpmEmpty"><p data-i18n="rpmEmpty">Vklopi kamero in jo usmeri v vrteči se del.</p></div>
         </div>
         <canvas id="rpmGyroPlot" class="plot" hidden></canvas>
+        <div class="legend3" id="rpmGyroLeg" hidden><button class="lg lt" data-tr="v" data-i18n="rpmLegTotal">skupaj</button><button class="lg lx" data-tr="x">x</button><button class="lg ly" data-tr="y">y</button><button class="lg lz" data-tr="z">z</button><span class="dim" data-i18n="legTapHint">tapni za vklop/izklop</span></div>
         <div class="btn-row">
           <button id="rpmCamBtn" class="ghost" data-i18n="btnCam">Kamera</button>
-          <button id="rpmSensBtn" class="ghost" data-i18n="rpmSensBtn" hidden>Žiroskop</button>
+          <button id="rpmSensBtn" class="ghost" hidden>Začni</button>
           <button id="rpmTorch" class="ghost" data-i18n="rpmTorch" hidden>Lučka</button>
           <button id="rpmShort" class="ghost" data-i18n="rpmShort" hidden>Kratka osvetlitev</button>
         </div>
@@ -310,9 +316,10 @@
           <div class="metric"><div class="metric-l">LCeq − LAeq</div><div class="metric-v"><span id="sndLcla">–</span><span class="metric-u"> dB</span></div><div class="metric-n" data-i18n="sndLclaN">nizke frekvence</div></div>
         </div>
         <canvas id="sndLive" class="plot snd-plot"></canvas>
-        <div class="legend3"><span class="lg lz">FFT (Z)</span><span class="dim" data-i18n="sndLiveLeg">osenčeno: infrazvok – pod 20 Hz je mikrofon malo občutljiv</span></div>
+        <canvas id="sndWf" class="plot snd-wf"></canvas>
+        <div class="legend3"><span class="lg lz">FFT (Z)</span><span class="dim" data-i18n="sndLiveLeg">osenčeno: infrazvok – pod 20 Hz je mikrofon malo občutljiv</span><span class="dim" data-i18n="sndWfLeg">slap: zadnjih 10 s, najnovejše zgoraj, barva = nivo</span></div>
         <div class="btn-row">
-          <button id="sndMicBtn" class="ghost" data-i18n="sndMicBtn">Mikrofon</button>
+          <button id="sndMicBtn" class="ghost">Začni</button>
           <button id="sndResetBtn" class="ghost" data-i18n="sndResetBtn">Ponastavi</button>
         </div>
         <p class="hint" id="sndSrcInfo"></p>

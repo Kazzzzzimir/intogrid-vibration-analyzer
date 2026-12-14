@@ -71,7 +71,13 @@ Tri metode (`rpm.js`):
   koraki ÷2, ±1 %, ±0,1 %, ×2, faza, »živa slika«, prevzem iz oznake. Na Androidu gumba lučka in kratka osvetlitev
   (če ju kamera podpira). Bliskavice telefona ni (predolgi, nenatančni bliski; na iOS v brskalniku ni nadzora).
 - **Žiroskop**: telefon leži na vrtečem se delu; srednji vektor kotne hitrosti zadnjih 2 s → vrtljaji, smer
-  (gledano na zaslon), zgodovina 60 s; meja senzorja ~2000 °/s ≈ 330 min⁻¹.
+  (gledano na zaslon); krivulja zadnjih 2, 10 ali 60 s (stikalo, velja tudi za »Osi«; ob zagonu vedno 10 s) iz vseh vzorcev (|ω|, zglajeno τ 0,15 s – sledi takoj, številka ostane 2-s povprečje); meja senzorja ~2000 °/s ≈ 330 min⁻¹. Nagib osi (kot do pravokotnice na
+  zaslon) in opletanje (RMS vrtenja pravokotno na os, °/s); pogled »Osi« nariše vse vzorce izbranega okna (x, y, z s predznakom in skupna |ω|); sledi se vklopijo/izklopijo
+  s tapom na legendo. Živi grafi (žiroskop, pospeškometer, oznaka) se rišejo ~30-krat/s na uri zaslona: `clockSync`
+  (plot.js) prestavi čase vzorcev za najmanjšo zakasnitev paketov, desni rob je 0,1 s za zdaj – zato graf teče
+  gladko, čeprav vzorci iz aplikacije pridejo v paketih (50 ms, ~100 Hz). Pri pospeškometru tap na X/Y/Z v
+  legendi skrije os na vseh grafih (živo, potek, spekter, DIN). Živi graf pospeškometra ima okno 2 / 10 / 60 s
+  (stikalo, ob zagonu vedno 10 s; pri več vzorcih kot pikslov ovojnica min–maks, medpomnilnik 65 536 vzorcev).
 - za razvoj demo iz konzole (`gibanje.rpm.startDemo()`): gred z odsevno oznako 1476 min⁻¹ pri 60 sl/s; gramofon 33⅓ min⁻¹ (žiroskop)
 - **Prenesi v meritev vibracij** prenese vrtljaje v pospeškometer (namen Stroj, 1×)
 
@@ -84,15 +90,18 @@ Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
 - nivoji: okno 4096 (Hann, 50 % prekrivanje, korak 43 ms), uteževanje A in C po IEC 61672 v frekvenčnem prostoru,
   časovno uteževanje F (125 ms); LAeq, LAFmax/min, LAF10/90, LCeq, LZeq, LZpeak, LCeq − LAeq (nad 20 dB: izrazit
   nizkofrekvenčni hrup). Preizkus s sinusi: 1 kHz in 8 kHz točno, 100 Hz +0,05 dB, 31,5 Hz +1,5 dB.
-- spekter: Welch, Hann, 32 768 točk (1,46 Hz pri 48 kHz); infrazvok: Butterworth 8. reda (150 Hz), decimacija na
+- spekter: Welch, Hann, 32 768 točk (1,46 Hz pri 48 kHz), korak 1/8 okna (živi spekter ~12-krat/s); infrazvok: Butterworth 8. reda (150 Hz), decimacija na
   ~1 kHz, 4096 točk (0,24 Hz). Terce 2 Hz–20 kHz (pod 18 Hz iz decimiranega dela).
+- slap (spektrogram): vrstica za vsak Welchov odsek (~12/s, okno ~0,7 s), 240 log stolpcev 2 Hz–fmax (največji razdelek
+  v stolpcu), pod 20 Hz iz zadnjega decimiranega odseka; živo zadnjih 10 s pod spektrom, v meritvi shranjen kot bajti
+  (0,6 dB) in prikazan kot pogled »Slap« (Z/A) ter slika v PDF. Barve: ena modra lestvica od ozadja (`wfLut`, plot.js).
 - tonske komponente: lokalni vrh vsaj 10 dB nad mediano okolice (±8 %) in največ 60 dB pod LZeq; oznaka n × 50 Hz
   (do 600 Hz, brnenje transformatorjev) in »tudi v vibracijah« (vrh prikazane meritve s pospeškometrom, ±1,5 %)
 - kalibracija: prištevek dB = dBFS + cal (privzeto 105, neumerjeno); »Umeri« ga nastavi iz LAeq zadnjih 5 s in
   vrednosti s pravega merilnika
 - shrani se le rezultat (nivoji po korakih, povprečna spektra), ne zvok; meritve so v isti IndexedDB kot vibracije
   (`meta.kind = 'snd'`)
-- v nameščeni aplikaciji (Expo) je zavihek skrit, dokler nova izdaja z dovoljenjem za mikrofon ne nastavi `window.__MIC = true`
+- v aplikaciji (Expo) se zavihek pokaže, ko ovoj nastavi `window.__MIC = true` (App.tsx; Expo Go ima mikrofon vgrajen)
 - za razvoj demo iz konzole: `gibanje.snd.startDemo()`, `gibanje.snd.feedDemo(s)` (transformator 100/200/300 Hz,
   ventilator 147,6 Hz, gred 24,6 Hz, infrazvok 12 Hz, pisk 1800 Hz)
 

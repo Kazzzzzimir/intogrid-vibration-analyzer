@@ -1,12 +1,12 @@
 // Način »Zvok«: hrup in zvok strojev z mikrofonom telefona. Sprotni nivo (LAF, LAeq, LAFmax, LCeq − LAeq)
 // in spekter, meritev z nivoji, tercami in tonskimi komponentami, kalibracija ob pravem merilniku,
 // shranjene meritve s PDF poročilom in CSV. Surov zvok se ne shrani – le izračunani nivoji in spekter.
-import { BLOCK, DEF_CAL, F_MIN, INFRA, SndProc, aWeight, analyzeSnd, bandLabel, findTones, sndSummary, specDb } from './sound.js';
+import { BLOCK, DEF_CAL, F_MIN, INFRA, SndProc, WF_NC, aWeight, analyzeSnd, bandLabel, findTones, sndSummary, specDb, wfFmax, wfView } from './sound.js';
 import { addMeasurement, deleteMeasurements, getData, listMeasurements, persistent } from './vibstore.js';
 import { fileStamp } from './vibreport.js';
 import { buildSndCsv, buildSndReportHtml } from './sndreport.js';
 import { getLang, t } from './i18n.js';
-import { FONT, FONT_B, PC, esc, fitCanvas, fmtDate, fmtVars, hLine, label, nf, nfx, niceStep, tickLabel, vLine, waitText } from './plot.js';
+import { FONT, FONT_B, PC, esc, fitCanvas, fmtDate, fmtVars, hLine, label, nf, nfx, niceStep, paintWf, tickLabel, vLine, waitText, wfLut } from './plot.js';
 
 const $ = id => document.getElementById(id);
 const post = m => window.ReactNativeWebView?.postMessage(JSON.stringify(m));
@@ -16,6 +16,7 @@ const DURS = [5, 10, 30, 60, 120, 300];
 const PROC_KEYS = { echoCancellation: 'procEc', noiseSuppression: 'procNs', autoGainControl: 'procAgc' };
 const OCT = new Set([2, 4, 8, 16, 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]);
 const FTICKS = [2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+const WF_SPAN = 10;                                        // živi slap: zadnjih 10 s
 
 // zajem iz mikrofona: procesor v zvočni niti zbira bloke po BLOCK vzorcev in jih pošilja v glavno nit
 const TAP_CODE = `class T extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(${BLOCK});this.n=0}
@@ -103,7 +104,7 @@ export function initSnd(ctx) {
     } catch (e) {
       close(null);
       if (pending !== token) return;
-      return failSrc(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'errMicDenied' : 'errMicNa', quiet);
+      return failSrc(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? (window.__EMBED ? 'errMicDeniedApp' : 'errMicDenied') : 'errMicNa', quiet);
     }
     if (pending !== token || !shown) { close(stream); return; }
     const settings = stream.getAudioTracks()[0]?.getSettings?.() || {};
@@ -349,6 +350,7 @@ export function initSnd(ctx) {
     }
     const { meta, res: r } = cur;
     const info = `${fmtDate(meta.ts)} · ${nf(meta.dur, 0)} s · ${nf(meta.fs / 1000, 1)} kHz`;
+    const view = S.sndView === 'wf' && !cur.data.wf ? 'fft' : S.sndView;   // starejše meritve nimajo slapa
     const seg = (attr, opts, val) => `<div class="seg-sm">${opts.map(([v, l]) => `<button data-${attr}="${v}" class="${v === val ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     el.innerHTML = `
 <section class="card">
@@ -371,9 +373,9 @@ export function initSnd(ctx) {
 </section>
 <section class="card">
   <div class="card-head"><h2 class="card-title">${t('specH')}</h2><div class="head-segs">${
-    seg('view', [['bands', t('sndBands')], ['fft', 'FFT']], S.sndView)}${seg('w', [['z', 'Z'], ['a', 'A']], S.sndW)}</div></div>
-  <canvas id="sndSpec" class="plot"></canvas>
-  <p class="hint">${S.sndView === 'bands' ? t('sndBandsHint') : t('sndFftHint', { df: nf(cur.data.hiDf, 2), dfl: nf(cur.data.loDf, 2) })}</p>
+    seg('view', [['bands', t('sndBands')], ['fft', 'FFT'], ...(cur.data.wf ? [['wf', t('sndWf')]] : [])], view)}${seg('w', [['z', 'Z'], ['a', 'A']], S.sndW)}</div></div>
+  <canvas id="sndSpec" class="plot${view === 'wf' ? ' wf-tall' : ''}"></canvas>
+  <p class="hint">${view === 'bands' ? t('sndBandsHint') : view === 'wf' ? t('sndWfHint') : t('sndFftHint', { fmax: nf(cur.data.fs / 2 * 0.92 / 1000, 1), df: nf(cur.data.hiDf, 2), dfl: nf(cur.data.loDf, 2) })}</p>
 </section>`;
     drawCharts();
   }
@@ -533,6 +535,7 @@ export function initSnd(ctx) {
     const r = cur.res, d = cur.data, wA = S.sndW === 'a';
     drawTime($('sndTime'), r);
     if (S.sndView === 'bands') drawBands($('sndSpec'), r.bands, wA);
+    else if (S.sndView === 'wf' && d.wf) drawWf($('sndSpec'), { ...wfView(d.wf, r.cal, wA), unit: wA ? 'dB(A)' : 'dB' });
     else drawFft($('sndSpec'), specDb(d.hi, d.hiDf, d.lo, d.loDf, r.cal), d.fs / 2 * 0.92, r.tones, wA, '');
   }
 
@@ -541,6 +544,26 @@ export function initSnd(ctx) {
     const fs = sp?.fs || 48000;
     const sd = sp?.hiLive || sp?.loLive ? specDb(sp.hiLive, sp.hiDf, sp.loLive, sp.loDf, +S.sndCal) : null;
     drawFft(c, sd, fs / 2 * 0.92, liveTones, false, src ? t('sndWaiting') : srcMsg || t('sndSrcOff'));
+    // živi slap: zadnjih 10 s, lestvica 70 dB pod najglasnejšim vidnim
+    const rows = sp?.wf || [], rate = sp?.wfRate || 12, cal = +S.sndCal, m = Math.min(rows.length, Math.round(WF_SPAN * rate));
+    let mx = -Infinity;
+    for (let i = rows.length - m; i < rows.length; i++) { const r = rows[i]; for (let k = 0; k < r.length; k++) if (r[k] > mx) mx = r[k]; }
+    const top = Number.isFinite(mx) ? Math.ceil((mx + cal + 3) / 10) * 10 : 80;
+    drawWf($('sndWf'), {
+      rows: i => rows[i], n: rows.length, nc: WF_NC, rate, span: WF_SPAN, live: true, fmax: wfFmax(fs), add: cal, top, bot: top - 70,
+      empty: src ? t('sndWaiting') : srcMsg || t('sndSrcOff'),
+    });
+  }
+
+  /** slap (spektrogram) na platno; barvna lestvica se prilagodi temi */
+  let lut = null, lutBg = '';
+  function drawWf(c, o) {
+    if (!c?.clientWidth) return;
+    const [g, w, h] = fitCanvas(c);
+    g.clearRect(0, 0, w, h);
+    g.font = FONT;
+    if (lutBg !== PC.panel || !lut) { lutBg = PC.panel; lut = wfLut(PC.panel); }
+    paintWf(g, w, h, { fmin: F_MIN, infra: INFRA, ticks: FTICKS, col: { lut, grid: PC.grid, text: PC.muted, band: PC.bandLine }, ...o });
   }
 
   /** skupna moč sprotnega spektra (za mejo tonskih komponent) */
@@ -579,7 +602,10 @@ export function initSnd(ctx) {
     const si = $('sndSrcInfo');
     si.textContent = info;
     si.classList.toggle('warn', warn);
-    $('sndMicBtn').classList.toggle('on', src?.kind === 'mic' && src.ac.state !== 'suspended');
+    // mikrofon teče: gumb ga zažene znova (kot pri žiroskopu in pospeškometru); ustavljen zvok (iOS) le nadaljuje
+    const micOn = src?.kind === 'mic' && src.ac.state !== 'suspended', micTxt = t(micOn ? 'srcRestart' : 'srcStart');
+    $('sndMicBtn').classList.toggle('on', micOn);
+    if ($('sndMicBtn').textContent !== micTxt) $('sndMicBtn').textContent = micTxt;
 
     const btn = $('sndStart'), prog = $('sndProg');
     if (rec?.phase === 'count' && now >= rec.end && sp) { rec.phase = 'run'; sp.startRec(); }
@@ -683,7 +709,7 @@ export function initSnd(ctx) {
 
   function relabel() {
     fillSelects();
-    $('sndName').placeholder = t('namePh');
+    $('sndName').placeholder = t('sndNamePh');
     $('sndCalRef').placeholder = t('sndCalRefPh');
     updateCal();
     renderList();

@@ -280,9 +280,20 @@ button.modal-close { background: transparent; border: 1px solid var(--line); }
 @media (max-width: 920px) { .snd-live { order: 1; } .snd-cal { order: 5; } }   /* telefon: v živo, meritev, rezultat, shranjene, kalibracija */
 .snd-live .metrics { margin-bottom: 10px; }
 canvas.snd-plot { height: 220px; }
+canvas.snd-wf { height: 160px; margin-top: 4px; }
+.rpm-live .card-title, .acc-live .card-title { white-space: nowrap; }
+.head-segs .seg-sm button { white-space: nowrap; }
+@media (max-width: 480px) { #accRate { display: none; } }   /* hitrost je tudi v znački zgoraj in pod grafom */
+#sndRes canvas.plot.wf-tall { height: 280px; }
 #sndRes canvas.plot { height: 220px; }
 #sndSrcInfo { min-height: 2.8em; line-height: 1.4; }      /* do 2 vrstici – kartica ne skače ob spremembi stanja */
 #sndSrcInfo.warn, #sndCalState.warn { color: var(--zC-text); }
 #sndCalState { min-height: 2.8em; line-height: 1.4; }
 .lacc::before { background: var(--accent-text); }
 .axtab th.note, .axtab td.note { text-align: left; white-space: normal; }
+
+/* legenda kot stikala sledi (žiroskop, pospeškometer) */
+.legend3 button.lg { border: 0; background: none; padding: 4px 2px; margin: 0; font: inherit; font-weight: 600; color: inherit; border-radius: 6px; }
+.legend3 button.lg:active { transform: none; }
+.legend3 .lg.off { opacity: .4; text-decoration: line-through; }
+.lt::before { background: var(--accent-text); }

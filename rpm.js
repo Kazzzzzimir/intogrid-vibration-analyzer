@@ -8,7 +8,7 @@
 //  • Žiroskop: telefon leži na vrtečem se delu in neposredno meri kotno hitrost (do ~2000 °/s ≈ 330 min⁻¹).
 // Vir slike je kamera (getUserMedia) ali demo; žiroskop bere Expo (window.__gyro) ali brskalnik (devicemotion).
 import { t } from './i18n.js';
-import { FONT, PC, fitCanvas, hLine, label, nf, nfx, niceMax, niceStep, tickLabel, vLine, waitText } from './plot.js';
+import { FONT, PC, SYNC_LAG, clockSync, drawSeries, fitCanvas, hLine, label, nf, nfx, niceStep, tickLabel, vLine, waitText } from './plot.js';
 
 const $ = id => document.getElementById(id);
 const post = m => window.ReactNativeWebView?.postMessage(JSON.stringify(m));
@@ -155,9 +155,12 @@ class RotorDemo {
 // ---------------------------------------------------------------- modul
 export function initRpm(ctx) {
   const { S, save, setStatus, toast } = ctx;
-  const DEF = { rpmMode: 'tacho', rpmMarks: 1, rpmExpect: '', rpmStrobe: 1500, rpmPhase: 0, rpmLive: false };
+  const DEF = { rpmMode: 'tacho', rpmMarks: 1, rpmExpect: '', rpmStrobe: 1500, rpmPhase: 0, rpmLive: false, rpmGyroView: 'speed', rpmGyroTr: 'vxyz', rpmGyroSpan: 10 };
   for (const k in DEF) if (S[k] === undefined || S[k] === null) S[k] = DEF[k];
   if (!MODES.includes(S.rpmMode)) S.rpmMode = 'tacho';
+  if (S.rpmGyroView !== 'axes') S.rpmGyroView = 'speed';
+  S.rpmGyroSpan = 10;                                     // okno grafa: ob vsakem zagonu 10 s, izbira velja do zaprtja
+  if (typeof S.rpmGyroTr !== 'string' || !/[vxyz]/.test(S.rpmGyroTr)) S.rpmGyroTr = 'vxyz';
 
   const video = $('rpmVideo'), out = $('rpmOut'), og = out.getContext('2d');
   const ac = document.createElement('canvas');               // pomanjšana slika za analizo
@@ -523,11 +526,32 @@ export function initRpm(ctx) {
 
   // ------------------------------------------------------------ žiroskop
   const gy = { on: false, kind: '', t: [], w: [], lastRx: 0, started: 0, demoId: 0, demoT: 0, err: false,
-    perm: motionNeedsTap() ? 'ask' : 'ok', res: null, hist: [] };
+    perm: motionNeedsTap() ? 'ask' : 'ok', res: null };
+  const gySync = clockSync();
+  // krivulja hitrosti (pogled Hitrost): vsak vzorec |ω| v min⁻¹, zglajeno s τ = 0,15 s, zadnjih ~60 s;
+  // številka »Vrtljaji« ostane 2-s povprečje (mirna), krivulja pa sledi spremembam brez zamika
+  const gh = { t: [], v: [], last: -Infinity, s: null };
+  function ghReset() { gh.t = []; gh.v = []; gh.last = -Infinity; gh.s = null; }
+  function ghUpdate() {
+    const n = gy.t.length, kr = 60 / (2 * Math.PI);
+    let i = n;
+    while (i > 0 && gy.t[i - 1] > gh.last) i--;
+    for (; i < n; i++) {
+      const tt = gy.t[i], j = 3 * i, m = Math.hypot(gy.w[j], gy.w[j + 1], gy.w[j + 2]) * kr;
+      gh.s = gh.s === null ? m : gh.s + (1 - Math.exp(-Math.max(0, tt - gh.last) / 0.15)) * (m - gh.s);
+      gh.t.push(tt); gh.v.push(gh.s); gh.last = tt;
+    }
+    if (gh.t.length && gh.last - gh.t[0] > 63) {
+      let k = 0;
+      while (k < gh.t.length && gh.last - gh.t[k] > 61) k++;
+      gh.t.splice(0, k); gh.v.splice(0, k);
+    }
+  }
   function gyPush(tt, x, y, z) {
     gy.t.push(tt); gy.w.push(x, y, z);
+    gySync.seen(tt);
     gy.lastRx = performance.now();
-    if (gy.t.length > 3000) { gy.t.splice(0, 1000); gy.w.splice(0, 3000); }
+    if (gy.t.length > 7000) { gy.t.splice(0, 1000); gy.w.splice(0, 3000); }   // > 60 s pri 100 Hz (pogled Osi, 60 s)
   }
   function onMotion(e) {
     const r = e.rotationRate;
@@ -541,7 +565,9 @@ export function initRpm(ctx) {
       else if (gy.kind === 'web') window.removeEventListener('devicemotion', onMotion);
       else if (gy.kind === 'demo') clearInterval(gy.demoId);
     }
-    Object.assign(gy, { on: false, kind: '', t: [], w: [], res: null, hist: [], err: false });
+    Object.assign(gy, { on: false, kind: '', t: [], w: [], res: null, err: false });
+    gySync.reset();
+    ghReset();
   }
   function startGyro(fromTap = false) {
     stopGyro();
@@ -605,20 +631,24 @@ export function initRpm(ctx) {
     sx /= k; sy /= k; sz /= k;
     // srednji vektor kotne hitrosti: os vrtenja in hitrost (opletanje se povpreči)
     const mag = Math.hypot(sx, sy, sz), idle = mag < 0.05;
-    let v = 0;
+    let v = 0, q = 0;
     if (!idle) {
       const ux = sx / mag, uy = sy / mag, uz = sz / mag;
-      for (let i = i0; i < n; i++) { const p = gy.w[3 * i] * ux + gy.w[3 * i + 1] * uy + gy.w[3 * i + 2] * uz - mag; v += p * p; }
+      for (let i = i0; i < n; i++) {
+        const x = gy.w[3 * i], y = gy.w[3 * i + 1], z = gy.w[3 * i + 2], a = x * ux + y * uy + z * uz;
+        v += (a - mag) * (a - mag);                          // nihanje hitrosti okoli osi
+        q += Math.max(0, x * x + y * y + z * z - a * a);     // vrtenje pravokotno na os: opletanje
+      }
     }
     const rpm = mag * 60 / (2 * Math.PI);
     const flat = Math.abs(sz) >= 0.9 * mag;
     gy.res = {
       ok: true, idle, rpm, hz: mag / (2 * Math.PI), dps: mag * 180 / Math.PI,
       sd: Math.sqrt(v / k) * 60 / (2 * Math.PI), dir: flat ? (sz < 0 ? 'cw' : 'ccw') : 'tilt',
+      tilt: idle ? 0 : Math.acos(Math.min(1, Math.abs(sz) / mag)) * 180 / Math.PI,   // os vrtenja proti pravokotnici na zaslon
+      wob: Math.sqrt(q / k) * 180 / Math.PI,                                           // °/s
       limit: mxAbs >= GYRO_LIM, rate: (k - 1) / Math.max(1e-6, tEnd - gy.t[i0]),
     };
-    gy.hist.push({ t: now / 1000, v: idle ? 0 : rpm });
-    while (gy.hist.length && now / 1000 - gy.hist[0].t > 60) gy.hist.shift();
   }
 
   // ------------------------------------------------------------ vmesnik
@@ -639,12 +669,19 @@ export function initRpm(ctx) {
     $('rpmLiveH').textContent = t(camMode ? 'rpmLiveH' : 'rpmGyroH');
     $('rpmCamBtn').hidden = !camMode;
     $('rpmSensBtn').hidden = camMode;
+    $('rpmGyroSeg').hidden = camMode;
+    $('rpmGyroLeg').hidden = camMode || S.rpmGyroView !== 'axes';
+    for (const b of $('rpmGyroSeg').children) b.classList.toggle('on', b.dataset.v === S.rpmGyroView);
+    $('rpmGyroSpan').hidden = camMode;
+    for (const b of $('rpmGyroSpan').children) b.classList.toggle('on', +b.dataset.s === S.rpmGyroSpan);
     $('rpmTorch').hidden = !(camMode && real && cam.caps.torch);
     $('rpmShort').hidden = !(camMode && real && cam.caps.exposureTime && (cam.caps.exposureMode || []).includes('manual'));
     $('rpmTorch').classList.toggle('on', !!(real && cam.torch));
     $('rpmShort').classList.toggle('on', !!(real && cam.short));
     $('rpmCamBtn').classList.toggle('on', real);
     $('rpmSensBtn').classList.toggle('on', gy.on && gy.kind !== 'demo');
+    const sensTxt = t(gy.on && gy.kind !== 'demo' ? 'srcRestart' : 'srcStart');   // teče: začne znova (zbriše zgodovino)
+    if ($('rpmSensBtn').textContent !== sensTxt) $('rpmSensBtn').textContent = sensTxt;
     $('rpmEmpty').hidden = !camMode || !!cam;
     $('rpmTachoPlots').hidden = m !== 'tacho';
     for (const b of $('rpmModeSeg').children) b.classList.toggle('on', b.dataset.m === m);
@@ -704,7 +741,9 @@ export function initRpm(ctx) {
         html = metric(t('mRpmV'), g.idle ? '0' : fmtRpm(g.rpm), 'min⁻¹', g.idle ? t('rpmGyroIdle') : t('rpmSpread', { v: nf(g.sd, g.sd < 1 ? 2 : 1) })) +
           metric(t('mRotF'), g.idle ? '0' : fmtHz(g.hz), 'Hz') +
           metric(t('mOmega'), nf(g.dps, g.dps < 10 ? 1 : 0), '°/s') +
-          metric(t('mDir'), g.idle || g.dir === 'tilt' ? '–' : g.dir === 'cw' ? '↻' : '↺', '', g.idle ? '' : t('dir_' + g.dir) + (g.dir === 'tilt' ? '' : ', ' + t('dirNote')));
+          metric(t('mDir'), g.idle || g.dir === 'tilt' ? '–' : g.dir === 'cw' ? '↻' : '↺', '', g.idle ? '' : t('dir_' + g.dir) + (g.dir === 'tilt' ? '' : ', ' + t('dirNote'))) +
+          metric(t('mTilt'), g.idle ? '–' : nfx(g.tilt, g.tilt < 10 ? 1 : 0) + '°', '', g.idle ? '' : t('tiltNote')) +
+          metric(t('mWobble'), nfx(g.wob, g.wob < 10 ? 1 : 0), '°/s', g.idle ? '' : t('wobNote', { p: nf(g.wob / g.dps * 100, g.wob / g.dps < 0.1 ? 1 : 0) }));
         if (g.limit) { msg = t('rpmGyroLimit'); warn = true; }
       } else {
         html = metric(t('mRpmV'), '–', 'min⁻¹', gy.on ? t('rpmMeasuring') : '');
@@ -791,31 +830,76 @@ export function initRpm(ctx) {
     }
   }
 
+  const GY_TR = ['v', 'x', 'y', 'z'];                       // sledi v pogledu Osi: skupaj, x, y, z
+  const trOn = k => S.rpmGyroTr.includes(k);
   function drawGyro() {
     const c = $('rpmGyroPlot');
     if (!c.clientWidth) return;
     const [g, w, h] = fitCanvas(c);
     g.clearRect(0, 0, w, h);
     g.font = FONT;
+    const axes = S.rpmGyroView === 'axes';
     const L = 44, R = 8, Tp = 8, Bt = 22, W = w - L - R, H = h - Tp - Bt;
-    const hs = gy.hist;
-    let mx = 0;
-    for (const p of hs) mx = Math.max(mx, p.v);
-    const top = niceMax(Math.max(mx * 1.15, 10));
-    const now = performance.now() / 1000;
-    const X = tt => L + (1 + (tt - now) / 60) * W, Y = v => Tp + (1 - v / top) * H;
+    // oba pogleda: zadnjih 2, 10 ali 60 s (stikalo). Hitrost: |ω| iz vseh vzorcev, zglajena; Osi: x, y, z s predznakom in |ω|, v min⁻¹.
+    // Čas zaslona: vzorci so premaknjeni na uro zaslona (gySync), zato graf teče gladko tudi med paketi.
+    ghUpdate();
+    const right = performance.now() / 1000 - SYNC_LAG;
+    const span = S.rpmGyroSpan, n = gy.t.length, kr = 60 / (2 * Math.PI), off = gySync.off ?? 0;
+    let h0 = gh.t.length;
+    if (!axes) while (h0 > 0 && gh.t[h0 - 1] + off >= right - span - 0.5) h0--;
+    let ser = null;
+    if (axes && n > 1 && gySync.off !== null) {
+      let i0 = n - 1;
+      while (i0 > 0 && gy.t[i0 - 1] + off >= right - span - 0.2) i0--;
+      const m = n - i0;
+      ser = { i0, x: new Float32Array(m), y: new Float32Array(m), z: new Float32Array(m), v: new Float32Array(m) };
+      for (let i = 0; i < m; i++) {
+        const j = 3 * (i0 + i), x = gy.w[j] * kr, y = gy.w[j + 1] * kr, z = gy.w[j + 2] * kr;
+        ser.x[i] = x; ser.y[i] = y; ser.z[i] = z; ser.v[i] = Math.hypot(x, y, z);
+      }
+    }
+    let mx = 0, mn = 0;
+    if (ser) for (const k of GY_TR) if (trOn(k)) for (const v of ser[k]) { if (v > mx) mx = v; if (v < mn) mn = v; }
+    if (!axes) for (let i = h0; i < gh.v.length; i++) if (gh.v[i] > mx) mx = gh.v[i];
+    const st = niceStep(Math.max(mx * 1.15, 10) - (mn < 0 ? mn * 1.15 : 0), 4);
+    const top = Math.ceil(Math.max(mx * 1.15, 10) / st) * st, bot = mn < 0 ? Math.floor(mn * 1.15 / st) * st : 0;   // meje na korak mreže
+    const X = tt => L + (1 + (tt - right) / span) * W, Y = v => Tp + ((top - v) / (top - bot)) * H;
     g.strokeStyle = PC.grid;
     g.lineWidth = 1;
-    for (const q of [0, 0.25, 0.5, 0.75, 1]) { hLine(g, L, L + W, Y(q * top)); label(g, tickLabel(q * top), L - 4, Y(q * top) + 4, 'right'); }
-    for (let s = -60; s <= 0; s += 10) { vLine(g, X(now + s), Tp, Tp + H); label(g, tickLabel(s), X(now + s), h - 6, s === 0 ? 'right' : s === -60 ? 'left' : 'center'); }
+    for (let v = bot; v <= top + 1e-9; v += st) { hLine(g, L, L + W, Y(v)); label(g, tickLabel(v), L - 4, Y(v) + 4, 'right'); }
+    const ts = span > 10 ? 10 : span > 2 ? 2 : 0.5;
+    for (let s = -span; s <= 0; s += ts) { vLine(g, X(right + s), Tp, Tp + H); label(g, tickLabel(s), X(right + s), h - 6, s === 0 ? 'right' : s === -span ? 'left' : 'center'); }
     label(g, 'min⁻¹', L + 5, Tp + 12, 'left');
-    if (hs.length < 2) { waitText(g, w, h / 2, gy.on ? t('rpmMeasuring') : t('rpmGyroStart')); return; }
-    g.strokeStyle = PC.accent;
-    g.lineWidth = 1.6;
-    g.beginPath();
-    for (const p of hs) g.lineTo(X(p.t), Y(p.v));
-    g.stroke();
+    if (axes ? !ser || ser.x.length < 2 : gh.v.length - h0 < 2 || gySync.off === null) { waitText(g, w, h / 2, gy.on ? t('rpmMeasuring') : t('rpmGyroStart')); return; }
+    g.save();
+    g.beginPath(); g.rect(L, Tp - 1, W, H + 2); g.clip();
+    if (!axes) {
+      g.strokeStyle = PC.accent;
+      g.lineWidth = 1.6;
+      g.lineJoin = 'round';
+      drawSeries(g, gh.v, h0, gh.v.length, i => X(gh.t[i] + off), Y);
+    } else {
+      const XI = i => X(gy.t[ser.i0 + i] + off);
+      g.lineWidth = 1;
+      for (const k of ['x', 'y', 'z']) if (trOn(k)) { g.strokeStyle = PC[k]; drawSeries(g, ser[k], 0, ser[k].length, XI, Y); }
+      if (trOn('v')) { g.strokeStyle = PC.accent; g.lineWidth = 1.4; drawSeries(g, ser.v, 0, ser.v.length, XI, Y); }
+    }
+    g.restore();
   }
+  function syncGyroLegend() {
+    for (const el of $('rpmGyroLeg').querySelectorAll('[data-tr]')) el.classList.toggle('off', !trOn(el.dataset.tr));
+  }
+
+  // živi grafi (žiroskop, svetlost oznake) se rišejo ob osveževanju zaslona (~30-krat/s); številke ostanejo na 4/s
+  let plRaf = 0, plDrawn = 0;
+  function plotLoop(ts) {
+    plRaf = 0;
+    if (!shown) return;
+    const gyro = S.rpmMode === 'gyro', tacho = S.rpmMode === 'tacho';
+    if (ts - plDrawn >= 30) { plDrawn = ts; if (gyro) drawGyro(); else if (tacho) drawSig(); }
+    if ((gyro && gy.on) || (tacho && cam)) plRaf = requestAnimationFrame(plotLoop);
+  }
+  function plotAnim() { if (!plRaf) plRaf = requestAnimationFrame(plotLoop); }
 
   function drawPlots() {
     if (!shown) return;
@@ -825,10 +909,10 @@ export function initRpm(ctx) {
 
   function tick() {
     if (!shown) return;
-    if (S.rpmMode === 'gyro') analyzeGyro();
-    else analyzeTacho();
+    if (S.rpmMode === 'gyro') { analyzeGyro(); ui(); plotAnim(); return; }   // graf riše plotLoop
+    analyzeTacho();
     ui();
-    drawPlots();
+    if (S.rpmMode === 'tacho') { drawSpec(); plotAnim(); } else drawPlots();
   }
 
   // ------------------------------------------------------------ načini, vezava
@@ -853,6 +937,15 @@ export function initRpm(ctx) {
   }
 
   for (const b of $('rpmModeSeg').children) b.addEventListener('click', () => { if (b.dataset.m !== S.rpmMode) setMode(b.dataset.m); });
+  for (const b of $('rpmGyroSeg').children) b.addEventListener('click', () => { S.rpmGyroView = b.dataset.v; save(); ui(); drawGyro(); });
+  for (const b of $('rpmGyroSpan').children) b.addEventListener('click', () => { S.rpmGyroSpan = +b.dataset.s; save(); ui(); drawGyro(); });
+  for (const el of $('rpmGyroLeg').querySelectorAll('[data-tr]')) el.addEventListener('click', () => {
+    const k = el.dataset.tr, on = trOn(k);
+    if (on && S.rpmGyroTr.length === 1) return;              // vsaj ena sled ostane
+    S.rpmGyroTr = GY_TR.filter(x => (x === k ? !on : trOn(x))).join('');
+    save(); syncGyroLegend(); drawGyro();
+  });
+  syncGyroLegend();
   $('rpmCamBtn').addEventListener('click', () => startCam(false));
   $('rpmSensBtn').addEventListener('click', () => startGyro(true));
   $('rpmTorch').addEventListener('click', () => setTorch(!cam?.torch));
@@ -943,6 +1036,6 @@ export function initRpm(ctx) {
       tick();
     },
     _tick: tick,
-    get state() { return { mode: S.rpmMode, cam: cam?.kind, nS, fps: fpsNow, roi: { ...roiB }, res, gyro: gy.res, strobe: { ...strobe, hits: strobe.hitTimes.length } }; },
+    get state() { return { mode: S.rpmMode, cam: cam?.kind, nS, fps: fpsNow, roi: { ...roiB }, res, gyro: gy.res, gyroCurve: gh.v.length ? gh.v[gh.v.length - 1] : null, strobe: { ...strobe, hits: strobe.hitTimes.length } }; },
   };
 }

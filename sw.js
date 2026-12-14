@@ -1,5 +1,5 @@
 // Network-first, fallback na predpomnilnik -> deluje tudi brez povezave.
-const CACHE = 'ojacitev-gibanja-v10';
+const CACHE = 'ojacitev-gibanja-v23';
 const SHELL = ['./', 'index.html', 'app.js', 'mag.js', 'demo.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'i18n.js',
   'vib.js', 'plot.js', 'logo.js', 'vibstore.js', 'vibreport.js', 'acc.js', 'stab.js', 'rpm.js', 'sound.js', 'snd.js', 'sndreport.js',
   'img/intogrid-logo-white.png', 'img/intogrid-logo-dark.png'];

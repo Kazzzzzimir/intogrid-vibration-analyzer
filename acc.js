@@ -6,7 +6,7 @@ import { AXES, DIN_LINES, G, ISO_CLASSES, analyze, dinLimit, dinLine, resample, 
 import { addMeasurement, deleteMeasurements, getData, listMeasurements, persistent } from './vibstore.js';
 import { buildCsv, buildReportHtml, fileStamp } from './vibreport.js';
 import { t } from './i18n.js';
-import { FONT, FONT_B, PC, drawSeries, esc, fitCanvas, fmtDate, fmtVars, fx, hLine, label, nf, niceMax, niceStep, scaleOf, tickLabel, vLine, waitText } from './plot.js';
+import { FONT, FONT_B, PC, SYNC_LAG, clockSync, drawSeries, esc, fitCanvas, fmtDate, fmtVars, fx, hLine, label, nf, niceMax, niceStep, scaleOf, tickLabel, vLine, waitText } from './plot.js';
 
 const $ = id => document.getElementById(id);
 const post = m => window.ReactNativeWebView?.postMessage(JSON.stringify(m));
@@ -15,7 +15,7 @@ const motionNeedsTap = () => typeof DeviceMotionEvent !== 'undefined' && typeof 
 
 const DURS = [5, 10, 20, 30, 60, 120];
 const PLACES = ['found', 'top', 'long'];
-const RB = 16384;                                          // živi medpomnilnik (~80 s pri 200 Hz)
+const RB = 65536;                                          // živi medpomnilnik (60-s okno do ~1 kHz)
 
 // ---------------------------------------------------------------- demo: črpalka 1476 min⁻¹ + občasni sunki
 const DEMO_FS = 200, DEMO_F1 = 24.6;
@@ -31,8 +31,9 @@ function demoSample(tt) {
 
 export function initAcc(ctx) {
   const { S, save, setStatus, toast, version } = ctx;
-  const DEF = { accProfile: 'machine', accIso: 'c2', accRpm: '', accDin: 2, accPlace: 'found', accDur: 10, accName: '', accQty: 'v', accScale: 'lin' };
+  const DEF = { accProfile: 'machine', accIso: 'c2', accRpm: '', accDin: 2, accPlace: 'found', accDur: 10, accName: '', accQty: 'v', accScale: 'lin', accAxes: 'xyz', accSpan: 10 };
   for (const k in DEF) if (S[k] === undefined || S[k] === null) S[k] = DEF[k];
+  S.accSpan = 10;                                         // okno živega grafa: ob vsakem zagonu 10 s, izbira velja do zaprtja
 
   // ------------------------------------------------------------ živi vzorci
   const LT = new Float64Array(RB), LX = new Float32Array(RB), LY = new Float32Array(RB), LZ = new Float32Array(RB);
@@ -42,7 +43,10 @@ export function initAcc(ctx) {
   let rec = null;                                          // { phase: 'count'|'run', end, dur, t, x, y, z, tStart }
   let shown = false, raf = 0, lastDraw = 0, lastUi = 0, liveAmp = 0;
 
+  const accSync = clockSync();                                // ura senzorja → ura zaslona (gladek živi graf)
+  const axOn = a => S.accAxes.includes(AXES[a]);
   function push(tt, x, y, z) {
+    accSync.seen(tt);
     const i = ln % RB;
     LT[i] = tt; LX[i] = x; LY[i] = y; LZ[i] = z;
     ln++;
@@ -66,6 +70,7 @@ export function initAcc(ctx) {
     src?.stop();
     src = null;
     ln = 0;
+    accSync.reset();
     if (rec) { rec = null; toast(t('accCancelled')); }
   }
   /** quiet: samodejni zagon – brez obvestila, le napis pod grafom */
@@ -359,12 +364,12 @@ export function initAcc(ctx) {
 <section class="card">
   <div class="card-head"><h2 class="card-title">${t('timeH')}</h2>${qtySeg}</div>
   <canvas id="accTime" class="plot"></canvas>
-  <div class="legend3"><span class="lg lx">X</span><span class="lg ly">Y</span><span class="lg lz">Z</span><span class="dim">${unit}</span></div>
+  <div class="legend3">${axLegend()}<span class="dim">${unit}</span></div>
 </section>
 <section class="card">
   <div class="card-head"><h2 class="card-title">${t('specH')}</h2><div class="head-segs">${qtySeg}${seg('scale', [['lin', 'Lin'], ['log', 'Log']], S.accScale)}</div></div>
   <canvas id="accSpec" class="plot"></canvas>
-  <div class="legend3"><span class="lg lx">X</span><span class="lg ly">Y</span><span class="lg lz">Z</span><span class="dim">${unit} RMS ${f1 ? '· ' + f1 : ''}</span></div>
+  <div class="legend3">${axLegend()}<span class="dim">${unit} RMS ${f1 ? '· ' + f1 : ''}</span></div>
   <p class="hint">${t('accSpecHint', { lo: nf(r.band.lo, 1), hi: nf(r.band.hi, 1) })}</p>
 </section>
 ${r.din ? `<section class="card">
@@ -385,6 +390,8 @@ ${r.din ? `<section class="card">
   // ------------------------------------------------------------ grafi
   const AX_COL = k => PC[k];
 
+  let liveT = new Float64Array(0), liveV = new Float32Array(0);
+  function syncSpan() { for (const b of $("accSpan").children) b.classList.toggle("on", +b.dataset.s === S.accSpan); }
   function drawLive() {
     const c = $('accLive');
     if (!c?.clientWidth) return;
@@ -392,8 +399,8 @@ ${r.din ? `<section class="card">
     g.clearRect(0, 0, w, h);
     g.font = FONT;
     g.lineWidth = 1;
-    const L = 44, R = 6, T = 8, B = 22, W = w - L - R, H = h - T - B, win = 5;
-    const fs = rateNow(), n = fs ? Math.min(ln, RB, Math.round(win * fs)) : 0;
+    const L = 44, R = 6, T = 8, B = 22, W = w - L - R, H = h - T - B, win = S.accSpan;   // okno 2, 10 ali 60 s (stikalo)
+    const fs = rateNow(), n = fs ? Math.min(ln, RB, Math.round((win + SYNC_LAG + 0.3) * fs)) : 0;
     const arrs = [LX, LY, LZ], means = [0, 0, 0];
     let mx = 0;
     if (n > 4) {
@@ -401,10 +408,10 @@ ${r.din ? `<section class="card">
         let s = 0;
         for (let i = ln - n; i < ln; i++) s += arrs[a][i % RB];
         means[a] = s / n;
-        for (let i = ln - n; i < ln; i++) mx = Math.max(mx, Math.abs(arrs[a][i % RB] - means[a]));
+        if (axOn(a)) for (let i = ln - n; i < ln; i++) mx = Math.max(mx, Math.abs(arrs[a][i % RB] - means[a]));
       }
     }
-    liveAmp = Math.max(mx, liveAmp * 0.97);
+    liveAmp = Math.max(mx, liveAmp * 0.98);
     const max = niceMax(Math.max(liveAmp, 0.02) * 1.1);
     const Y = v => T + (1 - (Math.max(-max, Math.min(max, v)) + max) / (2 * max)) * H;
     for (const q of [-1, -0.5, 0, 0.5, 1]) {
@@ -413,28 +420,39 @@ ${r.din ? `<section class="card">
       label(g, tickLabel(q * max), L - 4, Y(q * max) + 4, 'right');
     }
     g.strokeStyle = PC.grid;
-    for (let k = 0; k <= win; k++) {
+    const step = win <= 2 ? 0.5 : win <= 10 ? 2 : 10;
+    for (let k = 0; k <= win + 1e-9; k += step) {
       const x = L + W * (1 - k / win);
       vLine(g, x, T, T + H);
-      label(g, k === 0 ? '0' : tickLabel(-k), x, h - 4, k === 0 ? 'right' : k === win ? 'left' : 'center');
+      label(g, k === 0 ? '0' : tickLabel(-k), x, h - 4, k === 0 ? 'right' : k > win - 1e-9 ? 'left' : 'center');
     }
     label(g, '[s]', L - 4, h - 4, 'right');
     if (n < 5) return waitText(g, L + W / 2 + L / 2, T + H / 2, src ? t('accWaiting') : t('accSrcOff'));
-    const tEnd = LT[(ln - 1) % RB];
+    // desni rob = zdaj − SYNC_LAG na uri zaslona: graf teče gladko, tudi ko vzorci pridejo v paketih
+    const off = accSync.off ?? 0, right = accSync.off === null ? LT[(ln - 1) % RB] : performance.now() / 1000 - SYNC_LAG;
     g.save();
     g.beginPath(); g.rect(L, T - 1, W, H + 2); g.clip();
     g.lineWidth = 1.2;
     g.lineJoin = 'round';
+    // okno iz krožnega medpomnilnika v zaporedni niz; drawSeries pri več vzorcih kot pikslov nariše ovojnico (min–maks)
+    const i0 = ln - n;
+    if (liveT.length < n) { liveT = new Float64Array(n); liveV = new Float32Array(n); }
+    for (let i = 0; i < n; i++) liveT[i] = LT[(i0 + i) % RB];
+    const X = i => L + W * (1 - (right - liveT[i] - off) / win);
     for (let a = 2; a >= 0; a--) {
+      if (!axOn(a)) continue;
+      const arr = arrs[a], m = means[a];
+      for (let i = 0; i < n; i++) liveV[i] = arr[(i0 + i) % RB] - m;
       g.strokeStyle = AX_COL(AXES[a]);
-      g.beginPath();
-      for (let i = ln - n; i < ln; i++) {
-        const j = i % RB;
-        g.lineTo(L + W * (1 - (tEnd - LT[j]) / win), Y(arrs[a][j] - means[a]));
-      }
-      g.stroke();
+      drawSeries(g, liveV, 0, n, X, Y);
     }
     g.restore();
+  }
+
+  /** legenda osi kot gumbi za vklop/izklop (velja za vse grafe pospeškometra) */
+  const axLegend = () => AXES.map((k, a) => `<button class="lg l${k}${axOn(a) ? '' : ' off'}" data-ax="${k}">${k.toUpperCase()}</button>`).join('');
+  function syncAxLegends() {
+    for (const el of $('accView').querySelectorAll('.legend3 [data-ax]')) el.classList.toggle('off', !S.accAxes.includes(el.dataset.ax));
   }
 
   function drawCharts() {
@@ -455,7 +473,7 @@ ${r.din ? `<section class="card">
     const L = 44, R = 6, T = 8, B = 22, W = w - L - R, H = h - T - B;
     const i0 = r.m, i1 = r.n - r.m, dur = (i1 - 1 - i0) / r.fs;
     let mx = 0;
-    for (const ax of r.axes) for (let i = i0; i < i1; i++) mx = Math.max(mx, Math.abs(ax[q][i]));
+    r.axes.forEach((ax, a) => { if (axOn(a)) for (let i = i0; i < i1; i++) mx = Math.max(mx, Math.abs(ax[q][i])); });
     const max = niceMax(Math.max(mx, 1e-6) * 1.05);
     const X = i => L + ((i - i0) / Math.max(1, i1 - 1 - i0)) * W;
     const Y = v => T + (1 - (Math.max(-max, Math.min(max, v)) + max) / (2 * max)) * H;
@@ -477,7 +495,7 @@ ${r.din ? `<section class="card">
     g.lineWidth = 1;
     // največja os spodaj, manjše čez njo – gosto nihanje sicer zapolni pas in prekrije ostale
     const peak = s => { let p = 0; for (let i = i0; i < i1; i++) p = Math.max(p, Math.abs(s[i])); return p; };
-    const order = [0, 1, 2].sort((a, b) => peak(r.axes[b][q]) - peak(r.axes[a][q]));
+    const order = [0, 1, 2].filter(axOn).sort((a, b) => peak(r.axes[b][q]) - peak(r.axes[a][q]));
     for (const a of order) {
       g.strokeStyle = AX_COL(AXES[a]);
       drawSeries(g, r.axes[a][q], i0, i1, X, Y);
@@ -511,7 +529,7 @@ ${r.din ? `<section class="card">
     label(g, '[Hz]', L - 4, h - 4, 'right');
     const k0 = Math.max(1, Math.floor(r.band.lo / df)), k1 = Math.min(r.axes[0][q].length - 1, Math.ceil(r.band.hi / df));
     let mx = 1e-9;
-    for (const ax of r.axes) for (let k = k0; k <= k1; k++) mx = Math.max(mx, ax[q][k]);
+    r.axes.forEach((ax, a) => { if (axOn(a)) for (let k = k0; k <= k1; k++) mx = Math.max(mx, ax[q][k]); });
     const sc = scaleOf(mx, S.accScale, 3), Y = v => base - sc.f(v) * H;
     g.strokeStyle = PC.grid;
     for (const v of sc.ticks) { hLine(g, L, L + W, Y(v)); label(g, tickLabel(v), L - 4, Y(v) + 4, 'right'); }
@@ -538,6 +556,7 @@ ${r.din ? `<section class="card">
     g.lineWidth = 1.3;
     g.lineJoin = 'round';
     for (let a = 2; a >= 0; a--) {
+      if (!axOn(a)) continue;
       const sp = r.axes[a][q];
       g.strokeStyle = AX_COL(AXES[a]);
       g.beginPath();
@@ -566,7 +585,8 @@ ${r.din ? `<section class="card">
     const X = f => L + (Math.log10(Math.min(100, Math.max(1, f))) / 2) * W;
     const lim = f => dinLimit(d.line, f, d.place);
     const lineMax = d.place === 'found' ? line.pts[line.pts.length - 1][1] : lim(1);
-    const ymax = niceMax(Math.max(lineMax * 1.25, ...d.items.map(it => it.vPeak * 1.15)));
+    const items = d.items.filter(it => S.accAxes.includes(it.k));
+    const ymax = niceMax(Math.max(lineMax * 1.25, ...items.map(it => it.vPeak * 1.15)));
     const Y = v => base - Math.min(1, v / ymax) * H;
     g.strokeStyle = PC.grid;
     const ys = niceStep(ymax, Math.max(3, Math.floor(H / 34)));
@@ -593,7 +613,7 @@ ${r.din ? `<section class="card">
     // izmerjene komponente
     g.font = FONT_B;
     let lastY = -Infinity;                                   // oznake osi se ne prekrivajo (od zgoraj navzdol)
-    for (const it of [...d.items].sort((a, b) => b.vPeak - a.vPeak)) {
+    for (const it of [...items].sort((a, b) => b.vPeak - a.vPeak)) {
       const x = X(it.f), y = Y(it.vPeak);
       g.fillStyle = AX_COL(it.k);
       g.beginPath(); g.arc(x, y, 4.5, 0, 2 * Math.PI); g.fill();
@@ -617,7 +637,10 @@ ${r.din ? `<section class="card">
     else if (src) info = t('accWaiting');
     else if (!info) info = t('accSrcOff');
     $('accSrcInfo').textContent = info;
-    $('accSensorBtn').classList.toggle('on', src?.kind === 'native' || src?.kind === 'motion');
+    // senzor teče: gumb ga zažene znova (kot pri žiroskopu in mikrofonu)
+    const sensOn = src?.kind === 'native' || src?.kind === 'motion', sensTxt = t(sensOn ? 'srcRestart' : 'srcStart');
+    $('accSensorBtn').classList.toggle('on', sensOn);
+    if ($('accSensorBtn').textContent !== sensTxt) $('accSensorBtn').textContent = sensTxt;
 
     const btn = $('accStart'), prog = $('accProg');
     if (rec?.phase === 'count' && now >= rec.end) { rec.phase = 'run'; rec.tStart = null; }
@@ -646,9 +669,22 @@ ${r.din ? `<section class="card">
 
   function tick(now) {
     raf = requestAnimationFrame(tick);
-    if (now - lastDraw > 50) { lastDraw = now; drawLive(); }
+    if (now - lastDraw >= 30) { lastDraw = now; drawLive(); }       // ~30-krat/s
     if (now - lastUi > 250) { lastUi = now; updateUi(now); }
   }
+
+  // vklop/izklop osi na vseh grafih (vsaj ena ostane)
+  $('accView').addEventListener('click', e => {
+    const el = e.target.closest('.legend3 [data-ax]');
+    if (!el) return;
+    const k = el.dataset.ax, on = S.accAxes.includes(k);
+    if (on && S.accAxes.length === 1) return;
+    S.accAxes = AXES.filter(x => (x === k ? !on : S.accAxes.includes(x))).join('');
+    save(); syncAxLegends(); drawLive(); drawCharts();
+  });
+  syncAxLegends();
+  syncSpan();
+  for (const b of $("accSpan").children) b.addEventListener("click", () => { S.accSpan = +b.dataset.s; save(); syncSpan(); drawLive(); });
 
   // ------------------------------------------------------------ nastavitve meritve
   function fillSelects() {

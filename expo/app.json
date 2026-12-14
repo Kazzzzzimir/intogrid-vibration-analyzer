@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "runtimeVersion": "exposdk:58.0.0",
       "infoPlist": {
-        "NSCameraUsageDescription": "Kamera zajema sliko, v kateri se ojačijo majhna nihanja."
+        "NSCameraUsageDescription": "Kamera zajema sliko, v kateri se ojačijo majhna nihanja.",
+        "NSMicrophoneUsageDescription": "Mikrofon meri hrup in zvok strojev (nivo, spekter, tonske komponente)."
       }
     },
     "android": {
@@ -23,7 +24,8 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "runtimeVersion": {
         "policy": "appVersion"

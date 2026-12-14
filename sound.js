@@ -7,6 +7,8 @@ import { t } from './i18n.js';
 export const BLOCK = 2048;            // blok za nivoje (pri 48 kHz 43 ms)
 export const HI_N = 32768;            // FFT slišnega območja (pri 48 kHz ločljivost 1,46 Hz)
 export const LO_N = 4096;             // FFT infrazvoka po decimaciji na ~1 kHz (ločljivost ~0,24 Hz)
+// korak Welchovih odsekov: 1/8 okna (87,5 % prekrivanja) – živi spekter ~12-krat/s, infrazvok ~2-krat/s; povprečje meritve enako
+const HI_HOP = HI_N / 8, LO_HOP = LO_N / 8;
 export const LO_FS = 1000;            // ciljna hitrost vzorčenja po decimaciji
 export const INFRA = 20;              // meja infrazvoka (Hz)
 export const F_MIN = 2;               // najnižja prikazana in analizirana frekvenca
@@ -130,6 +132,10 @@ export class SndProc {
     this.lp = makeLowpass(fs, Math.min(150, this.loFs * 0.15)); this.dc = 0; this.di = 0;
     this.loRing = new Float32Array(LO_N); this.loPos = 0; this.loFill = 0; this.loNew = 0;
     this.loSeg = makeSeg(LO_N); this.loTmp = new Float64Array(LO_N / 2 + 1); this.loLive = null;
+    // slap: vrstica za vsak odsek slišnega dela (~12/s), infrazvok iz zadnjega decimiranega odseka (osveži se 2-krat/s)
+    this.wfF = wfFmax(fs); this.wfRate = fs / HI_HOP;
+    this.wfHi = wfMap(this.wfF, this.hiDf, INFRA, Infinity); this.wfLo = wfMap(this.wfF, this.loDf, 0, INFRA);
+    this.wf = []; this.wfLoOk = false;                     // zadnje vrstice (dBFS) za živi slap
     this.resetLive();
     this.rec = null;
     this.recent = [];                                      // moči A zadnjih ~10 s (kalibracija)
@@ -153,14 +159,14 @@ export class SndProc {
       // slišno območje
       this.hiRing[this.hiPos] = v; this.hiPos = (this.hiPos + 1) % HI_N;
       if (this.hiFill < HI_N) this.hiFill++;
-      if (++this.hiNew >= HI_N / 2 && this.hiFill === HI_N) { this.hiNew = 0; this.hiSegment(); }
+      if (++this.hiNew >= HI_HOP && this.hiFill === HI_N) { this.hiNew = 0; this.hiSegment(); }
       // infrazvok
       const y = this.lp(v);
       if (++this.di >= this.D) {
         this.di = 0;
         this.loRing[this.loPos] = y; this.loPos = (this.loPos + 1) % LO_N;
         if (this.loFill < LO_N) this.loFill++;
-        if (++this.loNew >= LO_N / 2 && this.loFill === LO_N) { this.loNew = 0; this.loSegment(); }
+        if (++this.loNew >= LO_HOP && this.loFill === LO_N) { this.loNew = 0; this.loSegment(); }
       }
     }
     this.samples += x.length;
@@ -200,21 +206,28 @@ export class SndProc {
   hiSegment() {
     const P = this.hiSeg(this.hiRing, this.hiPos, this.hiTmp);
     if (!this.hiLive) this.hiLive = Float64Array.from(P);
-    else for (let k = 0; k < P.length; k++) this.hiLive[k] += 0.3 * (P[k] - this.hiLive[k]);
+    else for (let k = 0; k < P.length; k++) this.hiLive[k] += 0.08 * (P[k] - this.hiLive[k]);   // τ ≈ 1 s
     if (this.rec) { const s = this.rec.hi; for (let k = 0; k < P.length; k++) s[k] += P[k]; this.rec.hiN++; }
+    const row = new Float32Array(WF_NC).fill(NaN);
+    wfFill(row, this.wfHi, P);
+    if (this.wfLoOk) wfFill(row, this.wfLo, this.loTmp);
+    this.wf.push(row);
+    if (this.wf.length > WF_LIVE) this.wf.shift();
+    if (this.rec) this.rec.wf.push(wfQuant(row));
     this.hiVer = (this.hiVer || 0) + 1;
   }
 
   loSegment() {
     const P = this.loSeg(this.loRing, this.loPos, this.loTmp);
+    this.wfLoOk = true;
     if (!this.loLive) this.loLive = Float64Array.from(P);
-    else for (let k = 0; k < P.length; k++) this.loLive[k] += 0.4 * (P[k] - this.loLive[k]);
+    else for (let k = 0; k < P.length; k++) this.loLive[k] += 0.1 * (P[k] - this.loLive[k]);    // τ ≈ 5 s
     if (this.rec) { const s = this.rec.lo; for (let k = 0; k < P.length; k++) s[k] += P[k]; this.rec.loN++; }
     this.hiVer = (this.hiVer || 0) + 1;
   }
 
   startRec() {
-    this.rec = { z: 0, a: 0, c: 0, n: 0, pk: 0, hist: [], hi: new Float64Array(HI_N / 2 + 1), hiN: 0, lo: new Float64Array(LO_N / 2 + 1), loN: 0, start: this.samples };
+    this.rec = { z: 0, a: 0, c: 0, n: 0, pk: 0, hist: [], hi: new Float64Array(HI_N / 2 + 1), hiN: 0, lo: new Float64Array(LO_N / 2 + 1), loN: 0, wf: [], start: this.samples };
   }
   get recSeconds() { return this.rec ? (this.samples - this.rec.start) / this.fs : 0; }
 
@@ -226,10 +239,16 @@ export class SndProc {
     const hi = new Float32Array(R.hi.length), lo = R.loN ? new Float32Array(R.lo.length) : null;
     if (R.hiN) for (let k = 0; k < hi.length; k++) hi[k] = R.hi[k] / R.hiN;
     if (lo) for (let k = 0; k < lo.length; k++) lo[k] = R.lo[k] / R.loN;
+    let wf = null;
+    if (R.wf.length) {
+      const q = new Uint8Array(R.wf.length * WF_NC);
+      R.wf.forEach((r, i) => q.set(r, i * WF_NC));
+      wf = { nc: WF_NC, fmax: this.wfF, rate: this.wfRate, q };
+    }
     return {
       v: 1, fs: this.fs, dt: this.dt, hist: Float32Array.from(R.hist),
       z: R.z / R.n, a: R.a / R.n, c: R.c / R.n, pk: R.pk,
-      hiDf: this.hiDf, hi: R.hiN ? hi : null, loDf: this.loDf, lo,
+      hiDf: this.hiDf, hi: R.hiN ? hi : null, loDf: this.loDf, lo, wf,
     };
   }
 
@@ -352,4 +371,63 @@ export function specDb(hi, hiDf, lo, loDf, cal) {
     return { k0, df, d };
   };
   return { lo: seg(lo, loDf, F_MIN, INFRA), hi: seg(hi, hiDf, lo ? INFRA : F_MIN, hiDf * (hi?.length || 0) * 0.92) };
+}
+
+// ---------------------------------------------------------------- slap (spektrogram)
+// stolpci: WF_NC log razmaknjenih frekvenc F_MIN–fmax (pri 48 kHz 60 na dekado), vrednost = največji razdelek v stolpcu
+// (toni ostanejo vidni); ožji stolpci od razdelka dobijo linearno interpolacijo. Meritev shrani vrstice kot bajte.
+export const WF_NC = 240;
+const WF_LIVE = 256;                                       // živih vrstic (~22 s)
+const WF_BASE = -150, WF_STEP = 0.6;                       // bajt q: dBFS = WF_BASE + (q − 1)·WF_STEP, q = 0: ni podatka
+const WF_DEC = Float32Array.from({ length: 256 }, (_, q) => (q ? WF_BASE + (q - 1) * WF_STEP : NaN));
+export const wfFmax = fs => fs / 2 * 0.92;
+
+/** središčne frekvence stolpcev */
+export function wfFreqs(fmax, nc = WF_NC) {
+  const r = Math.log(fmax / F_MIN);
+  return Float64Array.from({ length: nc }, (_, i) => F_MIN * Math.exp(r * (i + 0.5) / nc));
+}
+
+/** stolpci s središčem v [fA, fB): razpon razdelkov { k0, k1 } ali delni razdelek { k } za interpolacijo */
+function wfMap(fmax, df, fA, fB) {
+  const r = Math.log(fmax / F_MIN), m = [];
+  for (let i = 0; i < WF_NC; i++) {
+    const fa = F_MIN * Math.exp(r * i / WF_NC), fb = F_MIN * Math.exp(r * (i + 1) / WF_NC), fc = Math.sqrt(fa * fb);
+    if (fc < fA || fc >= fB) { m.push(null); continue; }
+    const k0 = Math.max(1, Math.ceil(fa / df)), k1 = Math.ceil(fb / df) - 1;
+    m.push(k1 >= k0 ? { k0, k1 } : { k: fc / df });
+  }
+  return m;
+}
+
+function wfFill(row, map, P) {
+  const last = P.length - 1;
+  for (let i = 0; i < map.length; i++) {
+    const m = map[i];
+    if (!m) continue;
+    let p = 0;
+    if (m.k0 !== undefined) { for (let k = m.k0, e = Math.min(m.k1, last); k <= e; k++) if (P[k] > p) p = P[k]; }
+    else { const k = Math.min(last - 1, Math.floor(m.k)), u = m.k - k; p = P[k] * (1 - u) + P[k + 1] * u; }
+    row[i] = db(p);
+  }
+}
+
+function wfQuant(row) {
+  const q = new Uint8Array(row.length);
+  for (let i = 0; i < row.length; i++) {
+    const v = row[i];
+    q[i] = v === v ? Math.max(1, Math.min(255, 1 + Math.round((v - WF_BASE) / WF_STEP))) : 0;
+  }
+  return q;
+}
+
+/** shranjen slap za risanje (paintWf): vrstice v dBFS, prištevek kalibracije, po izbiri uteževanje A, lestvica 70 dB */
+export function wfView(wf, cal, wA) {
+  const nc = wf.nc, n = Math.floor(wf.q.length / nc), row = new Float32Array(nc);
+  const off = wA ? Float32Array.from(wfFreqs(wf.fmax, nc), aWeight) : null;
+  const rows = i => { const o = i * nc; for (let k = 0; k < nc; k++) row[k] = WF_DEC[wf.q[o + k]]; return row; };
+  let mx = -Infinity;
+  for (let i = 0; i < n; i++) { const r = rows(i); for (let k = 0; k < nc; k++) { const v = r[k] + (off ? off[k] : 0); if (v > mx) mx = v; } }
+  const top = Number.isFinite(mx) ? Math.ceil((mx + cal + 3) / 10) * 10 : 80;
+  return { rows, n, nc, rate: wf.rate, span: n / wf.rate, fmax: wf.fmax, off, add: cal, top, bot: top - 70 };
 }

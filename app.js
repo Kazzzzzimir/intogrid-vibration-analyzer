@@ -859,7 +859,7 @@ function notifyApp() {
 
 // ---------------------------------------------------------------- orodje: kamera, pospeškometer ali obrati
 const TOOLS = { cam: 'subtitle', acc: 'subtitleAcc', rpm: 'subtitleRpm', snd: 'subtitleSnd' };
-// Zvok potrebuje mikrofon: nameščena aplikacija (Expo) ga ima šele v novi izdaji, ki to sporoči z window.__MIC
+// Zvok potrebuje mikrofon: v aplikaciji (Expo) je na voljo, ko ovoj (App.tsx) to sporoči z window.__MIC
 const MIC_OK = !window.__EMBED || window.__MIC === true;
 const toolOk = tool => tool in TOOLS && (tool !== 'snd' || MIC_OK);
 // ikoni predvajanja (SVG – na iPhonu se znaka ▶ ⏸ prikažeta kot barvna emoji)

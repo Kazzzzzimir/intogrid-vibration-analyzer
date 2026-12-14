@@ -1,8 +1,8 @@
 // PDF poročilo in CSV za meritve zvoka (enaka predloga kot poročilo o vibracijah).
-import { F_MIN, INFRA, aWeight, bandLabel, specDb } from './sound.js';
+import { F_MIN, INFRA, aWeight, bandLabel, specDb, wfView } from './sound.js';
 import { line, reportDoc, svgOpen, swBox, swLine, txt } from './vibreport.js';
 import { getLang, t } from './i18n.js';
-import { esc, fmtDate, fmtVars, nf, nfx, niceStep, tickLabel } from './plot.js';
+import { FONT, esc, fmtDate, fmtVars, nf, nfx, niceStep, paintWf, tickLabel, wfLut } from './plot.js';
 
 const BLUE = '#1f6feb', GREY = '#9aa3ad', ACC = '#a86f00', BAND = '#1f6feb';
 const OCT = new Set([2, 4, 8, 16, 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]);
@@ -100,6 +100,23 @@ function fftSvg(r, data) {
   return `${svgOpen(W, H)}${s}<rect x="${L}" y="${T}" width="${PW}" height="${PH}" fill="none" stroke="#ccc"/></svg>`;
 }
 
+/** slap kot slika (platno → PNG), ista slika kot v aplikaciji, svetla lestvica */
+function wfImg(r, data) {
+  if (!data.wf || typeof document === 'undefined') return '';
+  const W = 500, H = 210, k = 2, c = document.createElement('canvas');
+  c.width = W * k; c.height = H * k;
+  const g = c.getContext('2d');
+  g.scale(k, k);
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, W, H);
+  g.font = FONT;
+  paintWf(g, W, H, {
+    ...wfView(data.wf, r.cal, false), fmin: F_MIN, infra: INFRA, ticks: FTICKS,
+    col: { lut: wfLut('#ffffff'), grid: '#cfd3d8', text: '#555', band: '#8aa4c8' },
+  });
+  return `<img class="wf" src="${c.toDataURL('image/png')}" alt="">`;
+}
+
 const srcText = m => t(m.demo ? 'rpSrc_demo' : 'rpSndSrcMic');
 const calText = m => (m.calOk ? t('rpSndCalDone', { cal: nf(m.cal, 1) }) : t('rpSndCalNone'));
 
@@ -142,12 +159,13 @@ ${r.lcla > 20 ? `<div class="verdict zC">${esc(t('sndLfVerdict', { d: nf(r.lcla,
 <div class="legend"><span>${swSolid(BLUE)}Z</span><span>${swLine(ACC)}A</span><span>${swSolid(GREY)}Z, ${t('toneInfra')}</span><span class="u">dB</span></div>
 <h3>${t('rpSndFft')}</h3>${fftSvg(r, data)}
 <div class="legend"><span>${swLine(BLUE)}Z</span><span>${swBox(BAND)}${t('toneInfra')} (&lt; ${INFRA} Hz)</span><span class="u">${t('rpSndRes', { df: nf(data.hiDf, 2), dfl: nf(data.loDf, 2) })}</span></div>
+${data.wf ? `<h3>${t('rpSndWf')}</h3>${wfImg(r, data)}<div class="legend"><span class="u">${esc(t('rpSndWfLeg'))}</span></div>` : ''}
 <h3>${t('warnH')}</h3>${warns ? `<ul class="warn">${warns}</ul>` : `<p>${t('noWarn')}</p>`}
 </div>`;
   });
   return reportDoc({
     title: t('rpSndTitle'), version: opts.version, body: `${summary}\n${pages.join('\n')}`, disclaimer: t('rpSndDisclaimer'),
-    extraCss: '.kv .n{color:#888;font-size:9px}.grid td.l,.grid th.l{text-align:left}\n',
+    extraCss: '.wf{display:block;width:100%;height:auto;break-inside:avoid}.kv .n{color:#888;font-size:9px}.grid td.l,.grid th.l{text-align:left}\n',
   });
 }
 

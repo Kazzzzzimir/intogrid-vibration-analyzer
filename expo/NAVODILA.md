@@ -42,11 +42,12 @@ Spletni predogled: `npx expo start --web` (ista stran v iframe).
 - **Odpri video**: izbirnik odpre galerijo/datoteke. Počasne posnetke (slow-mo 120/240 sl/s) posnemi
   v aplikaciji Kamera in jih odpri tu; v nastavitvah nastavi pravo frekvenco zajema.
 - Zaslon med uporabo ostane prižgan.
-- **🔄 Obrati → Žiroskop**: podatke pošilja `expo-sensors` (`Gyroscope`, 50 Hz) prek `window.__gyro` – dovoljenje ni potrebno.
-- **Zvok** je v aplikaciji skrit: trenutna izdaja nima dovoljenja za mikrofon (v `app.json` sta le kamera in pospeškometer),
-  zato ga samo posodobitev (EAS Update) ne more dodati. Za Zvok v aplikaciji je potrebna nova izdaja (`eas build`) z
-  `NSMicrophoneUsageDescription` (iOS) in `android.permission.RECORD_AUDIO` (Android), ovoj pa mora strani sporočiti
-  `window.__MIC = true` – le iz nove izdaje, nikoli iz posodobitve, ki lahko pride tudi na staro izdajo.
+- **🔄 Obrati → Žiroskop**: podatke pošilja `expo-sensors` (`Gyroscope`, ~100 Hz, paketi na 50 ms) prek `window.__gyro` – dovoljenje ni potrebno.
+- **Zvok** (mikrofon): Expo Go ima dovoljenje za mikrofon vgrajeno – ob prvi uporabi iPhone vpraša »Expo Go« za dostop.
+  WebView ga dobi prek `mediaCapturePermissionGrantType="grant"` (kot kamero), ovoj pa strani sporoči
+  `window.__MIC = true` (`injectedJavaScriptBeforeContentLoaded`), sicer stran zavihek skrije. Če dostop zavrneš:
+  Nastavitve → Expo Go → Mikrofon. Za morebitno lastno izdajo (`eas build`) sta v `app.json` že
+  `NSMicrophoneUsageDescription` in `android.permission.RECORD_AUDIO` (Android vpraša ob prvi uporabi).
 
 ## Datoteke
 
