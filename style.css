@@ -90,6 +90,14 @@ input[type=range] { width: 100%; accent-color: var(--yellow); }
 
 .viewbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .viewbar label { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); }
+/* hitri drsniki pod sliko */
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 18px; margin-top: 6px; }
+.quick-grid label { display: block; font-size: 13px; color: var(--muted); }
+.quick-grid label > span { display: flex; justify-content: space-between; gap: 8px; }
+.quick-grid b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quick-grid input[type=range] { display: block; width: 100%; margin: 6px 0 10px; }
+.quick .hint { margin: 2px 0 0; }
+@media (min-width: 921px) { #quickMore { display: none; } }   /* na računalniku so nastavitve ob sliki */
 #stats.warn { color: var(--yellow); }
 
 /* ---- kartice, meritve in grafi kot v Magnetnem toku (Analiza magnetnega polja) ---- */
@@ -281,13 +289,18 @@ button.modal-close { background: transparent; border: 1px solid var(--line); }
 .snd-live .metrics { margin-bottom: 10px; }
 canvas.snd-plot { height: 220px; }
 canvas.snd-wf { height: 160px; margin-top: 4px; }
+.metrics.m2 { grid-template-columns: 1fr 1fr; }
+.snd-baro .metrics { margin-bottom: 8px; }
+#sndBaroPlot { height: 140px; }
+@media (max-width: 920px) { .snd-baro { order: 2; } }
 .rpm-live .card-title, .acc-live .card-title { white-space: nowrap; }
 .head-segs .seg-sm button { white-space: nowrap; }
 @media (max-width: 480px) { #accRate { display: none; } }   /* hitrost je tudi v znački zgoraj in pod grafom */
 #sndRes canvas.plot.wf-tall { height: 280px; }
 #sndRes canvas.plot { height: 220px; }
 #sndSrcInfo { min-height: 2.8em; line-height: 1.4; }      /* do 2 vrstici – kartica ne skače ob spremembi stanja */
-#sndSrcInfo.warn, #sndCalState.warn { color: var(--zC-text); }
+#sndSrcInfo.warn, #sndCalState.warn, #sndBaroInfo.warn { color: var(--zC-text); }
+#sndBaroInfo { min-height: 2.8em; line-height: 1.4; }
 #sndCalState { min-height: 2.8em; line-height: 1.4; }
 .lacc::before { background: var(--accent-text); }
 .axtab th.note, .axtab td.note { text-align: left; white-space: normal; }

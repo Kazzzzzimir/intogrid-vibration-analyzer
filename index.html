@@ -81,6 +81,26 @@
         </label>
         <span id="stats" class="mono muted"></span>
       </div>
+      <!-- hitri drsniki pod sliko (na telefonu so vse nastavitve čisto spodaj); usklajeni z enakimi v Nastavitvah -->
+      <section class="card quick" id="quickCard">
+        <div class="card-head">
+          <h2 class="card-title" data-i18n="quickH">Parametri</h2>
+          <button id="quickMore" class="ghost small" data-i18n="quickMore">Vse nastavitve ↓</button>
+        </div>
+        <div class="quick-grid">
+          <label><span><span data-i18n="alpha">Ojačanje α:</span> <b><span id="qAlphaVal">20</span>×</b></span>
+            <input type="range" id="qAlpha" min="1" max="150" step="1" value="20"></label>
+          <label><span><span data-i18n="qFreq">Frekvenca (sredina pasu):</span> <b><span id="qFreqVal">–</span> Hz</b></span>
+            <input type="range" id="qFreq" min="0" max="1000" step="1" value="500"></label>
+          <label><span><span data-i18n="qWidth">Širina pasu:</span> <b><span id="qWidthVal">–</span> Hz</b></span>
+            <input type="range" id="qWidth" min="0" max="1000" step="1" value="500"></label>
+          <label id="qLambdaRow"><span><span data-i18n="lambda">λc – prostorska meja:</span> <b><span id="qLambdaVal">20</span> px</b></span>
+            <input type="range" id="qLambda" min="4" max="160" step="1" value="20"></label>
+          <label id="qGainRow"><span><span data-i18n="gain">Kontrast »samo gibanje«:</span> <b><span id="qGainVal">5</span>×</b></span>
+            <input type="range" id="qGain" min="1" max="40" step="1" value="5"></label>
+        </div>
+        <p class="hint" data-i18n="quickHint">Frekvenca premakne izbrani pas, širina ga razširi ali zoži. Pas lahko izbereš tudi na spektru spodaj.</p>
+      </section>
       <!-- kartice kot v Magnetnem toku (Analiza magnetnega polja): meritve, graf vala, spekter -->
       <section class="card">
         <div class="card-head">
@@ -334,6 +354,18 @@
         <button id="sndStart" class="go">Začni meritev</button>
         <div class="progress" id="sndProg" hidden><div></div></div>
         <p class="hint" data-i18n="sndMeasHint">Po pritisku imaš 3 s, da se umakneš. Med meritvijo ne govori in se telefona ne dotikaj.</p>
+      </section>
+      <section class="card snd-baro" id="sndBaroCard" hidden>
+        <div class="card-head">
+          <h2 class="card-title" data-i18n="sndBaroH">Zračni tlak</h2>
+          <div class="head-segs"><div class="seg-sm" id="sndBaroSpan"><button data-s="10">10 s</button><button data-s="60">60 s</button><button data-s="600">10 min</button></div></div>
+        </div>
+        <div class="metrics m2">
+          <div class="metric"><div class="metric-l" data-i18n="sndBaroNow">Tlak</div><div class="metric-v"><span id="sndBaroP">–</span><span class="metric-u"> hPa</span></div></div>
+          <div class="metric"><div class="metric-l" data-i18n="sndBaroRange">Razpon v oknu</div><div class="metric-v"><span id="sndBaroD">–</span><span class="metric-u"> Pa</span></div></div>
+        </div>
+        <canvas id="sndBaroPlot" class="plot"></canvas>
+        <p class="hint" id="sndBaroInfo"></p>
       </section>
       <section class="card snd-cal">
         <h2 class="card-title" data-i18n="sndCalH">Kalibracija</h2>

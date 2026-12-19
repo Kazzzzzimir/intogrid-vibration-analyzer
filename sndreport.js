@@ -3,6 +3,7 @@ import { F_MIN, INFRA, aWeight, bandLabel, specDb, wfView } from './sound.js';
 import { line, reportDoc, svgOpen, swBox, swLine, txt } from './vibreport.js';
 import { getLang, t } from './i18n.js';
 import { FONT, esc, fmtDate, fmtVars, nf, nfx, niceStep, paintWf, tickLabel, wfLut } from './plot.js';
+import { baroStats } from './baro.js';
 
 const BLUE = '#1f6feb', GREY = '#9aa3ad', ACC = '#a86f00', BAND = '#1f6feb';
 const OCT = new Set([2, 4, 8, 16, 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]);
@@ -119,6 +120,13 @@ function wfImg(r, data) {
 
 const srcText = m => t(m.demo ? 'rpSrc_demo' : 'rpSndSrcMic');
 const calText = m => (m.calOk ? t('rpSndCalDone', { cal: nf(m.cal, 1) }) : t('rpSndCalNone'));
+/** zračni tlak med meritvijo (le meritve iz aplikacije) ali '' */
+function baroText(data) {
+  const st = baroStats(data?.baro);
+  if (!st) return '';
+  const d = (st.max - st.min) * 100;
+  return t('rpSndBaroVal', { p: nfx(st.mean, 1), d: nfx(d, d < 10 ? 1 : 0), n: st.n });
+}
 
 function levelRows(r) {
   const row = (k, v, note = '') => `<tr><td>${k}${note ? ` <span class="n">${esc(note)}</span>` : ''}</td><td class="v">${v}</td></tr>`;
@@ -146,7 +154,7 @@ ${items.map(({ meta, res: r }) => `<tr><td>${esc(meta.name)}${meta.demo ? ' · D
     return `<div class="${idx || items.length > 1 ? 'page' : ''}">
 <h2>${t('rpMeas')}: ${esc(meta.name)}</h2>
 <div class="meta">${t('rpTime')}: ${fmtDate(meta.ts)} · ${t('rpSource')}: ${srcText(meta)} · ${t('rpRate')}: ${nf(meta.fs / 1000, 1)} kHz · ${t('rpDur')}: ${nf(meta.dur, 1)} s</div>
-<div class="meta">${t('rpSndCal')}: ${esc(calText(meta))}</div>
+<div class="meta">${t('rpSndCal')}: ${esc(calText(meta))}${baroText(data) ? ` · ${t('rpSndBaro')}: ${esc(baroText(data))}` : ''}</div>
 ${meta.demo ? `<div class="demo">${t('wDemo')}</div>` : ''}
 ${r.lcla > 20 ? `<div class="verdict zC">${esc(t('sndLfVerdict', { d: nf(r.lcla, 1) }))}</div>` : ''}
 <div class="cols">
@@ -180,10 +188,10 @@ export function buildSndCsv(items) {
   const row = cells => cells.map(q).join(sep);
   const out = [row([t('rpSndTitle')]), row([t('rpCreated'), fmtDate(Date.now())]), ''];
   out.push(row([t('rpMeas'), t('rpTime'), `${t('rpDur')} (s)`, t('rpSndCal'), 'LAeq dB(A)', 'LAFmax dB(A)', 'LAFmin dB(A)', 'LAF10 dB(A)', 'LAF90 dB(A)',
-    'LCeq dB(C)', 'LZeq dB', 'LZpeak dB', 'LCeq-LAeq dB', `${t('rpSndTone')} (Hz)`]));
-  for (const { meta, res: r } of items) {
+    'LCeq dB(C)', 'LZeq dB', 'LZpeak dB', 'LCeq-LAeq dB', `${t('rpSndTone')} (Hz)`, `${t('rpSndBaro')} (hPa)`]));
+  for (const { meta, data, res: r } of items) {
     out.push(row([meta.name + (meta.demo ? ' (DEMO)' : ''), fmtDate(meta.ts), num(meta.dur), calText(meta), num(r.laeq), num(r.lafmax), num(r.lafmin),
-      num(r.l10), num(r.l90), num(r.lceq), num(r.lzeq), num(r.lzpk), num(r.lcla), r.tones[0] ? num(r.tones[0].f, 2) : '']));
+      num(r.l10), num(r.l90), num(r.lceq), num(r.lzeq), num(r.lzpk), num(r.lcla), r.tones[0] ? num(r.tones[0].f, 2) : '', num(baroStats(data?.baro)?.mean, 2)]));
   }
   if (items.length === 1) {
     const { data, res: r } = items[0];
@@ -193,6 +201,10 @@ export function buildSndCsv(items) {
     for (const b of r.bands) out.push(row([bandLabel(b.nom, sl ? ',' : '.'), num(b.z), num(b.a)]));
     out.push('', row([t('rpSndTime')]), row(['t (s)', 'LAF dB(A)']));
     for (let i = 0; i < r.hist.length; i++) out.push(row([num((i + 1) * r.dt, 3), num(r.hist[i] + r.cal, 2)]));
+    if (data.baro?.p?.length) {
+      out.push('', row([t('rpSndBaroCsv')]), row(['t (s)', 'p (hPa)']));
+      for (let i = 0; i < data.baro.p.length; i++) out.push(row([num(data.baro.t[i], 3), num(data.baro.p[i], 4)]));
+    }
     const sd = specDb(data.hi, data.hiDf, data.lo, data.loDf, r.cal);
     out.push('', row([t('rpSndFft')]), row(['f (Hz)', 'Z (dB)', 'A (dB)']));
     for (const g of [sd.lo, sd.hi]) if (g) for (let i = 0; i < g.d.length; i++) {

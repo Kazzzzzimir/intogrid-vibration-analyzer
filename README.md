@@ -33,6 +33,9 @@ kot ostale aplikacije. Navodila: [`expo/NAVODILA.md`](expo/NAVODILA.md).
   (`gibanje.startDemo()` – nosilec 6 Hz, motor 14 Hz, svetilka 1,2 Hz)
 - pogledi: primerjava z drsnikom, samo ojačano, drug ob drugem, samo gibanje, izvirnik
 - merilna točka (klik na sliko): časovni potek svetlosti in spekter (FFT); vlečenje po spektru izbere pas
+- kartica »Parametri« tik pod sliko: drsniki ojačanje α, frekvenca (geometrijska sredina pasu, log 0,1 Hz – 0,95 · fs/2),
+  širina pasu (razmerje fh/fl 1,15–8, log), λc (le Euler) in kontrast (le »samo gibanje«); usklajeni z Nastavitvami.
+  Med vlečenjem se pas uporabi brez ponastavitve filtra, ob spustu kot vpis pasu (zaokroži, shrani, ponastavi).
 - frekvenca zajema za počasne posnetke (slow-mo 120/240 fps) – frekvence so v realnih Hz
 - snemanje prikaza v MP4/WebM
 - **stabilizacija z referenčno točko** (`stab.js`): točki na nepremičnem delu slike sledi Lucas–Kanade
@@ -102,6 +105,12 @@ Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
 - shrani se le rezultat (nivoji po korakih, povprečna spektra), ne zvok; meritve so v isti IndexedDB kot vibracije
   (`meta.kind = 'snd'`)
 - v aplikaciji (Expo) se zavihek pokaže, ko ovoj nastavi `window.__MIC = true` (App.tsx; Expo Go ima mikrofon vgrajen)
+- zračni tlak (`baro.js`, le v aplikaciji): App.tsx bere expo-sensors Barometer (iOS CMAltimeter ~1 vrednost/s,
+  dovoljenje »Gibanje in telovadba«; Android interval 100 ms) in pošilja `window.__baro({ s: [t, hPa, …] })` na 200 ms.
+  Kartica »Zračni tlak«: tlak (hPa), razpon v oknu (Pa), graf odmika od povprečja na uri zaslona, okno 10 s / 60 s / 10 min
+  (ob zagonu 60 s). Ob meritvi se vrednosti shranijo k meritvi (`data.baro`), v rezultatu, PDF in CSV.
+- za preizkus v brskalniku: `window.ReactNativeWebView = { postMessage() {} }` pred odprtjem Zvoka, nato
+  `window.__baro({ s: [t, hPa, …] })`
 - za razvoj demo iz konzole: `gibanje.snd.startDemo()`, `gibanje.snd.feedDemo(s)` (transformator 100/200/300 Hz,
   ventilator 147,6 Hz, gred 24,6 Hz, infrazvok 12 Hz, pisk 1800 Hz)
 
@@ -119,6 +128,7 @@ Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
 | `sound.js` | zvok: nivoji A/C/Z, terce, spekter, tonske komponente            |
 | `snd.js`   | zvok: mikrofon, sprotni prikaz, meritev, kalibracija, shranjene  |
 | `sndreport.js` | PDF poročilo in CSV za zvok                                |
+| `baro.js`  | zračni tlak iz barometra (le v aplikaciji), za Zvok             |
 | `vib.js`   | analiza vibracij, ISO 20816, DIN 4150-3                        |
 | `vibreport.js` | PDF poročilo (HTML + SVG) in CSV; skupna predloga poročila |
 | `vibstore.js`  | shranjevanje meritev (IndexedDB)                           |

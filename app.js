@@ -48,6 +48,12 @@ function fsNow() {
 const magParams = () => ({ mode: +S.mode, alpha: +S.alpha, fl: +S.fl, fh: +S.fh, order: +S.order,
   fs: fsNow(), lambdaC: +S.lambda });
 
+// hitra drsnika pasu pod sliko: sredina (geometrijska) in širina (razmerje fh / fl), obe v log merilu
+const Q_FMIN = 0.1, Q_KMIN = 1.15, Q_KMAX = 8;
+let qCapShown = 0;
+function qCap() { return fsNow() / 2 * 0.95; }
+function bandRound(v) { return Math.round(v * (v < 10 ? 100 : 10)) / (v < 10 ? 100 : 10); }
+
 function applyParams(reset) {
   if (!mag) return;
   mag.setParams(magParams());
@@ -67,6 +73,7 @@ function updateFsInfo() {
   ];
   ['fsLine', 'fsDet', 'fsCap'].forEach((id, i) => { $(id).textContent = lines[i]; });
   $('fsInfo').title = lines.filter(Boolean).join('\n');
+  if (Math.abs(qCap() - qCapShown) > 1e-9) syncQuickBand();   // nova hitrost zajema: drugačen doseg drsnika frekvence
 }
 
 // ---------------------------------------------------------------- obdelava sličic
@@ -716,12 +723,40 @@ function setBand(lo, hi) {
   const nyq = fsNow() / 2;
   hi = Math.min(hi, nyq * 0.95);
   lo = Math.max(0.05, Math.min(lo, hi * 0.9));
-  const r = v => Math.round(v * (v < 10 ? 100 : 10)) / (v < 10 ? 100 : 10);
-  S.fl = r(lo); S.fh = r(hi);
+  S.fl = bandRound(lo); S.fh = bandRound(hi);
   $('fl').value = S.fl;
   $('fh').value = S.fh;
   save();
   applyParams(true);
+  syncQuickBand();
+}
+
+function qPos(v, a, b) { return Math.round(1000 * Math.log(Math.min(b, Math.max(a, v)) / a) / Math.log(b / a)); }
+function qVal(p, a, b) { return a * (b / a) ** (p / 1000); }
+function quickLabels() {
+  const f0 = Math.sqrt(S.fl * S.fh), ft = v => nf(v, v < 10 ? 2 : 1);
+  $('qFreqVal').textContent = nfx(f0, f0 < 10 ? 2 : 1);
+  $('qWidthVal').textContent = `${ft(+S.fl)}–${ft(+S.fh)}`;
+}
+/** položaj drsnikov iz shranjenega pasu */
+function syncQuickBand() {
+  const cap = qCap();
+  qCapShown = cap;
+  $('qFreq').value = qPos(Math.sqrt(S.fl * S.fh), Q_FMIN, cap);
+  $('qWidth').value = qPos(S.fh / S.fl, Q_KMIN, Q_KMAX);
+  quickLabels();
+}
+/** pas iz drsnikov; med vlečenjem brez ponastavitve filtra, ob spustu kot vpis pasu (zaokroži, shrani, ponastavi) */
+function quickBand(final) {
+  const cap = qCap(), f0 = qVal(+$('qFreq').value, Q_FMIN, cap), k = qVal(+$('qWidth').value, Q_KMIN, Q_KMAX);
+  let lo = f0 / Math.sqrt(k), hi = f0 * Math.sqrt(k);
+  if (hi > cap) { hi = cap; lo = cap / k; }
+  if (final) { setBand(lo, hi); return; }
+  S.fl = bandRound(Math.max(0.05, lo)); S.fh = bandRound(hi);
+  $('fl').value = S.fl;
+  $('fh').value = S.fh;
+  quickLabels();
+  applyParams(false);
 }
 
 // ---------------------------------------------------------------- snemanje
@@ -828,6 +863,7 @@ function relabel() {
   for (const b of document.querySelectorAll('.lang-seg button')) b.classList.toggle('on', b.dataset.lang === getLang());
   for (const o of $('speed').options) o.textContent = nf(+o.value, 3) + '×';
   $('infoVersion').textContent = t('infoVersion', { v: APP_VERSION });
+  syncQuickBand();                                         // števila v oznakah po jeziku
   const guide = $('guide');
   guide.replaceChildren();
   for (let i = 1; t('guide' + i) !== 'guide' + i && (MIC_OK || i < 12); i++) {   // 12 = Zvok
@@ -901,21 +937,32 @@ function openInfo(open) {
 }
 
 // ---------------------------------------------------------------- vezava kontrol
-function bindRange(id, key, onInput) {
-  const el = $(id), lab = $(id + 'Val');
-  el.value = S[key];
-  if (lab) lab.textContent = S[key];
-  el.addEventListener('input', () => {
-    S[key] = +el.value;
-    if (lab) lab.textContent = S[key];
-    onInput();
-  });
-  el.addEventListener('change', save);
+/** drsnik v Nastavitvah in njegov par v hitrih drsnikih pod sliko: oba kažeta isto vrednost */
+function bindRange(ids, key, onInput) {
+  const els = ids.map(id => $(id));
+  const show = () => {
+    for (const el of els) {
+      if (+el.value !== +S[key]) el.value = S[key];
+      const lab = $(el.id + 'Val');
+      if (lab) lab.textContent = S[key];
+    }
+  };
+  show();
+  for (const el of els) {
+    el.addEventListener('input', () => {
+      S[key] = +el.value;
+      show();
+      onInput();
+    });
+    el.addEventListener('change', save);
+  }
 }
 
 function syncVisibility() {
   $('lambdaRow').hidden = +S.mode !== 1;
   $('gainRow').hidden = +S.view !== 4;
+  $('qLambdaRow').hidden = $('lambdaRow').hidden;
+  $('qGainRow').hidden = $('gainRow').hidden;
   $('fsCustom').hidden = S.fs !== 'custom';
 }
 
@@ -923,9 +970,14 @@ $('mode').value = S.mode;
 $('mode').addEventListener('change', e => { S.mode = +e.target.value; syncVisibility(); save(); applyParams(true); });
 $('order').value = String(S.order);
 $('order').addEventListener('change', e => { S.order = +e.target.value; save(); applyParams(true); });
-bindRange('alpha', 'alpha', () => applyParams(false));
-bindRange('lambda', 'lambda', () => applyParams(false));
-bindRange('gain', 'gain', renderNow);
+bindRange(['alpha', 'qAlpha'], 'alpha', () => applyParams(false));
+bindRange(['lambda', 'qLambda'], 'lambda', () => applyParams(false));
+bindRange(['gain', 'qGain'], 'gain', renderNow);
+for (const id of ['qFreq', 'qWidth']) {
+  $(id).addEventListener('input', () => quickBand(false));
+  $(id).addEventListener('change', () => quickBand(true));
+}
+$('quickMore').addEventListener('click', () => document.querySelector('#camView .panel').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
 $('fl').value = S.fl;
 $('fh').value = S.fh;

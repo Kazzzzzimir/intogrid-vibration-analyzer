@@ -6,6 +6,7 @@
  * Pospeškometer (vibracije) bere aplikacija z expo-sensors (hitreje kot DeviceMotion v WebView) in vzorce
  * vsakih 100 ms pošlje strani; PDF poročilo (HTML s strani) natisne expo-print, CSV zapiše in deli.
  * Med živo sliko kamere aplikacija bere še žiroskop – stran iz njega opozori, da se telefon trese.
+ * V orodju Zvok bere barometer (zračni tlak, iPhone ~1 vrednost/s); iOS ga daje po dovoljenju »Gibanje in telovadba«.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Appearance, PermissionsAndroid, Platform, StyleSheet } from 'react-native';
@@ -16,7 +17,7 @@ import { WebView } from 'react-native-webview';
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { Accelerometer, Gyroscope } from 'expo-sensors';
+import { Accelerometer, Barometer, Gyroscope } from 'expo-sensors';
 import { WEB_HTML } from './src/webapp';
 
 type Theme = 'dark' | 'light';
@@ -44,6 +45,7 @@ type PageMsg =
   | { type: 'rec-end' }
   | { type: 'acc'; on: boolean }
   | { type: 'gyro'; on: boolean }
+  | { type: 'baro'; on: boolean }
   | { type: 'report'; html: string; name: string }
   | { type: 'file'; name: string; mime: string; text: string };
 
@@ -66,6 +68,7 @@ function Main() {
   const rec = useRef<Rec | null>(null);
   const acc = useRef<{ remove: () => void } | null>(null);
   const gyro = useRef<{ remove: () => void } | null>(null);
+  const baro = useRef<{ remove: () => void } | null>(null);
   // tema in jezik pride od strani (gumba ☀/☾ in SL/EN v glavi); do prvega sporočila velja sistemska tema
   const [theme, setTheme] = useState<Theme>(Appearance.getColorScheme() === 'light' ? 'light' : 'dark');
   const lang = useRef<Lang>('sl');
@@ -75,8 +78,8 @@ function Main() {
     if (Platform.OS === 'android') PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA).catch(() => {});
   }, []);
 
-  /** pošlje strani podatke senzorja: fn = '__acc' (acc.js) ali '__gyro' (app.js) */
-  const inject = useCallback((fn: '__acc' | '__gyro', m: object) => {
+  /** pošlje strani podatke senzorja: fn = '__acc' (acc.js), '__gyro' (app.js) ali '__baro' (snd.js) */
+  const inject = useCallback((fn: '__acc' | '__gyro' | '__baro', m: object) => {
     web.current?.injectJavaScript(`window.${fn}&&window.${fn}(${JSON.stringify(m)});true;`);
   }, []);
   const toPage = useCallback((m: object) => inject('__acc', m), [inject]);
@@ -128,6 +131,29 @@ function Main() {
 
   useEffect(() => stopGyro, [stopGyro]);
 
+  const stopBaro = useCallback(() => {
+    baro.current?.remove();
+    baro.current = null;
+  }, []);
+
+  /** zračni tlak za Zvok (snd.js); iPhone pošlje ~1 vrednost na sekundo (interval je stalen), Android sledi intervalu */
+  const startBaro = useCallback(async () => {
+    stopBaro();
+    if (!(await Barometer.isAvailableAsync().catch(() => false))) { inject('__baro', { err: 'na' }); return; }
+    Barometer.setUpdateInterval(100);
+    let buf: number[] = [];
+    const sub = Barometer.addListener(m => { buf.push(m.timestamp, m.pressure); });   // s, hPa
+    const id = setInterval(() => {
+      if (!buf.length) return;
+      const s = buf;
+      buf = [];
+      inject('__baro', { s });
+    }, 200);
+    baro.current = { remove: () => { sub.remove(); clearInterval(id); } };
+  }, [stopBaro, inject]);
+
+  useEffect(() => stopBaro, [stopBaro]);
+
   const onMessage = useCallback((raw: string) => {
     let m: PageMsg;
     try { m = JSON.parse(raw); } catch { return; }
@@ -142,6 +168,9 @@ function Main() {
     } else if (m.type === 'gyro') {
       if (m.on) startGyro().catch(() => inject('__gyro', { err: 'na' }));
       else stopGyro();
+    } else if (m.type === 'baro') {
+      if (m.on) startBaro().catch(() => inject('__baro', { err: 'na' }));
+      else stopBaro();
     } else if (m.type === 'report') {
       // PDF A4 (595 × 842 pt); robovi so v CSS (@page), margins upošteva le iOS
       (async () => {
@@ -178,7 +207,7 @@ function Main() {
         })
         .catch(e => fail(tx.failed, e));
     }
-  }, [startAcc, stopAcc, toPage, startGyro, stopGyro, inject]);
+  }, [startAcc, stopAcc, toPage, startGyro, stopGyro, startBaro, stopBaro, inject]);
 
   const bg = { backgroundColor: BG[theme] };
   return (
@@ -207,7 +236,7 @@ function Main() {
           overScrollMode="never"
           setSupportMultipleWindows={false}
           onMessage={e => onMessage(e.nativeEvent.data)}
-          onContentProcessDidTerminate={() => { stopAcc(); stopGyro(); web.current?.reload(); }}
+          onContentProcessDidTerminate={() => { stopAcc(); stopGyro(); stopBaro(); web.current?.reload(); }}
           style={[s.web, bg]}
         />
       )}

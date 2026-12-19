@@ -6,7 +6,8 @@ import { addMeasurement, deleteMeasurements, getData, listMeasurements, persiste
 import { fileStamp } from './vibreport.js';
 import { buildSndCsv, buildSndReportHtml } from './sndreport.js';
 import { getLang, t } from './i18n.js';
-import { FONT, FONT_B, PC, esc, fitCanvas, fmtDate, fmtVars, hLine, label, nf, nfx, niceStep, paintWf, tickLabel, vLine, waitText, wfLut } from './plot.js';
+import { FONT, FONT_B, PC, SYNC_LAG, drawSeries, esc, fitCanvas, fmtDate, fmtVars, hLine, label, nf, nfx, niceMax, niceStep, paintWf, tickLabel, vLine, waitText, wfLut } from './plot.js';
+import { baroStats, createBaro } from './baro.js';
 
 const $ = id => document.getElementById(id);
 const post = m => window.ReactNativeWebView?.postMessage(JSON.stringify(m));
@@ -47,8 +48,9 @@ function makeDemo() {
 
 export function initSnd(ctx) {
   const { S, save, setStatus, toast, version } = ctx;
-  const DEF = { sndDur: 10, sndName: '', sndCal: DEF_CAL, sndCalTs: 0, sndView: 'bands', sndW: 'z' };
+  const DEF = { sndDur: 10, sndName: '', sndCal: DEF_CAL, sndCalTs: 0, sndView: 'bands', sndW: 'z', sndBaroSpan: 60 };
   for (const k in DEF) if (S[k] === undefined || S[k] === null) S[k] = DEF[k];
+  S.sndBaroSpan = 60;                                      // graf tlaka se ob vsakem zagonu odpre na 60 s (barometer da ~1 vrednost/s)
   const vibRef = () => { try { return ctx.vibRef?.() || null; } catch { return null; } };
 
   let src = null;                                          // { kind: 'mic'|'demo', fs, proc, started, stop, ac }
@@ -56,6 +58,8 @@ export function initSnd(ctx) {
   let srcMsg = '', pending = null;
   let rec = null;                                          // { phase: 'count'|'run', end, dur }
   let shown = false, raf = 0, lastDraw = 0, lastNum = 0, lastUi = 0, lastData = 0, drawnVer = -1, liveTones = [];
+  const baro = createBaro();                               // zračni tlak (le v aplikaciji)
+  let lastBaro = 0, baroAmp = 0, baroRange = NaN;
 
   // ------------------------------------------------------------ viri
   function feed(x) {
@@ -170,6 +174,9 @@ export function initSnd(ctx) {
     const data = sp?.stopRec();
     updateUi(performance.now());
     if (!data?.hi) return toast(t('eShort'));
+    // zračni tlak med meritvijo (ura zaslona; barometer da ~1 vrednost/s, zato še 1 s pred začetkom)
+    const nowS = performance.now() / 1000, bw = baro.range(nowS - data.hist.length * data.dt, nowS, 1);
+    if (bw.p.length) data.baro = bw;
     const meta = {
       kind: 'snd', ts: Date.now(), name: (S.sndName || '').trim() || t('defName', { n: list.length + 1 }),
       src: src?.kind || 'demo', demo: src?.kind === 'demo', fs: data.fs, dur: data.hist.length * data.dt,
@@ -336,6 +343,13 @@ export function initSnd(ctx) {
 <tr class="units"><th>Hz</th><th>dB</th><th>dB</th><th></th></tr>${rows}</table></div>${vibNote}`;
   }
 
+  /** zračni tlak med meritvijo (le meritve iz aplikacije) */
+  function baroLine(d) {
+    const st = baroStats(d.baro);
+    return st ? `<p class="hint">${esc(t('sndBaroRes', { p: nfx(st.mean, 1), d: paTxt((st.max - st.min) * 100) }))}</p>` : '';
+  }
+  const paTxt = v => nfx(v, v < 10 ? 1 : 0);
+
   function warningsHtml(r, meta) {
     const w = r.warnings.map(x => t(x.code, fmtVars(x.vars)));
     if (meta.demo) w.unshift(t('wDemo'));
@@ -362,6 +376,7 @@ export function initSnd(ctx) {
     metric('LAF10', d1(r.l10), 'dB(A)', t('mL10N')) + metric('LAF90', d1(r.l90), 'dB(A)', t('mL90N')) +
     metric('LCeq − LAeq', d1(r.lcla), 'dB', t(r.lcla > 20 ? 'mLclaHi' : 'mLclaN')) + metric('LAFmin', d1(r.lafmin), 'dB(A)', t('mLAFminN'))}</div>
   ${meta.calOk ? `<p class="hint">${esc(t('sndCalUsed', { cal: nf(meta.cal, 1) }))}</p>` : ''}
+  ${baroLine(cur.data)}
   ${tonesHtml(r)}
   ${warningsHtml(r, meta)}
   <div class="btn-row"><button class="ghost" data-act="pdf">${t('btnPdf')}</button><button class="ghost" data-act="csv">${t('btnCsv')}</button></div>
@@ -566,6 +581,69 @@ export function initSnd(ctx) {
     paintWf(g, w, h, { fmin: F_MIN, infra: INFRA, ticks: FTICKS, col: { lut, grid: PC.grid, text: PC.muted, band: PC.bandLine }, ...o });
   }
 
+  /** zračni tlak: odmik od povprečja vidnega okna (Pa), desni rob na uri zaslona kot pri drugih živih grafih */
+  function drawBaro() {
+    const c = $('sndBaroPlot');
+    if (!c?.clientWidth) return;
+    const [g, w, h] = fitCanvas(c);
+    g.clearRect(0, 0, w, h);
+    g.font = FONT;
+    g.lineWidth = 1;
+    const L = 38, R = 6, T = 8, B = 22, W = w - L - R, H = h - T - B, span = S.sndBaroSpan;
+    const right = performance.now() / 1000 - SYNC_LAG, off = baro.off, bt = baro.t, bp = baro.p, n = bt.length;
+    let i0 = n;                                            // prvi vidni vzorec (in še en levo od roba)
+    if (off !== null) { while (i0 > 0 && bt[i0 - 1] + off >= right - span) i0--; if (i0 > 0) i0--; }
+    let sum = 0, lo = Infinity, hi = -Infinity;
+    for (let i = i0; i < n; i++) { sum += bp[i]; lo = Math.min(lo, bp[i]); hi = Math.max(hi, bp[i]); }
+    const mean = n > i0 ? sum / (n - i0) : 0;
+    baroRange = n > i0 ? (hi - lo) * 100 : NaN;
+    const amp = n > i0 ? Math.max(hi - mean, mean - lo) * 100 : 0;
+    baroAmp = Math.max(amp, baroAmp * 0.98);
+    const max = niceMax(Math.max(baroAmp, 2) * 1.1);
+    const Y = v => T + (1 - (Math.max(-max, Math.min(max, v)) + max) / (2 * max)) * H;
+    const ys = niceStep(max, 3);                           // okrogli koraki (npr. 1 Pa pri ±2,5 Pa)
+    for (let v = -Math.floor(max / ys + 1e-9) * ys; v <= max + 1e-9; v += ys) {
+      const q = Math.round(v / ys) * ys;
+      g.strokeStyle = q === 0 ? PC.muted : PC.grid;
+      hLine(g, L, L + W, Y(q));
+      label(g, tickLabel(q), L - 4, Y(q) + 4, 'right');
+    }
+    const mins = span > 60, step = span <= 10 ? 2 : span <= 60 ? 10 : 120;
+    g.strokeStyle = PC.grid;
+    for (let k = 0; k <= span + 1e-9; k += step) {
+      const x = L + W * (1 - k / span);
+      vLine(g, x, T, T + H);
+      label(g, k === 0 ? '0' : tickLabel(-(mins ? k / 60 : k)), x, h - 4, k === 0 ? 'right' : k > span - 1e-9 ? 'left' : 'center');
+    }
+    label(g, mins ? '[min]' : '[s]', L - 4, h - 4, 'right');
+    if (n - i0 < 2) return waitText(g, w, T + H / 2, t(baro.err ? 'sndBaroNa' : 'sndBaroWait'));
+    const dev = new Float32Array(n - i0);
+    for (let i = i0; i < n; i++) dev[i - i0] = (bp[i] - mean) * 100;
+    g.save();
+    g.beginPath(); g.rect(L, T - 1, W, H + 2); g.clip();
+    g.strokeStyle = PC.z;
+    g.lineWidth = 1.2;
+    g.lineJoin = 'round';
+    drawSeries(g, dev, 0, n - i0, i => L + W * (1 - (right - bt[i + i0] - off) / span), Y);
+    g.restore();
+  }
+
+  /** kartica tlaka: vidna le v aplikaciji; stanje barometra in stikalo okna */
+  function baroUi(now) {
+    const card = $('sndBaroCard');
+    card.hidden = !inApp();
+    if (card.hidden) return;
+    let txt, warn = false;
+    if (baro.err) { txt = t('sndBaroNa'); warn = true; }
+    else if (!baro.on) txt = t('sndBaroOff');
+    else if (!baro.n) { warn = now - baro.since > 5000; txt = t(warn ? 'sndBaroNoData' : 'sndBaroWait'); }
+    else txt = t('sndBaroInfo', { r: nf(baro.rate(), 1) });
+    const el = $('sndBaroInfo');
+    if (el.textContent !== txt) el.textContent = txt;
+    el.classList.toggle('warn', warn);
+    for (const b of $('sndBaroSpan').children) b.classList.toggle('on', +b.dataset.s === S.sndBaroSpan);
+  }
+
   /** skupna moč sprotnega spektra (za mejo tonskih komponent) */
   function liveTotal() {
     let s = 0;
@@ -580,6 +658,8 @@ export function initSnd(ctx) {
     $('sndMax').textContent = f(v?.lafmax);
     $('sndLcla').textContent = Number.isFinite(v?.laeq) && Number.isFinite(v?.lceq) ? nfx(v.lceq - v.laeq, 1) : '–';
     $('sndLeqN').textContent = v?.secs ? t('sndSince', { s: nf(v.secs, 0) }) : t('sndSinceNone');
+    $('sndBaroP').textContent = baro.n ? nfx(baro.last, 1) : '–';
+    $('sndBaroD').textContent = Number.isFinite(baroRange) && baro.n > 1 ? paTxt(baroRange) : '–';
   }
 
   // ------------------------------------------------------------ nadzor in sprotno stanje
@@ -642,7 +722,8 @@ export function initSnd(ctx) {
       lastDraw = now;
       drawLive();
     }
-    if (now - lastUi > 250) { lastUi = now; updateUi(now); }
+    if (now - lastUi > 250) { lastUi = now; updateUi(now); baroUi(now); }
+    if (now - lastBaro > 33 && !$('sndBaroCard').hidden) { lastBaro = now; drawBaro(); }
   }
 
   // ------------------------------------------------------------ nastavitve in dogodki
@@ -658,6 +739,15 @@ export function initSnd(ctx) {
   $('sndStart').addEventListener('click', startMeasure);
   $('sndMicBtn').addEventListener('click', () => startMic(false));
   $('sndResetBtn').addEventListener('click', () => { sp?.resetLive(); updateNumbers(); });
+  $('sndBaroSpan').addEventListener('click', e => {
+    const b = e.target.closest('button[data-s]');
+    if (!b) return;
+    S.sndBaroSpan = +b.dataset.s;
+    save();
+    baroAmp = 0;
+    baroUi(performance.now());
+    drawBaro();
+  });
   $('sndCalBtn').addEventListener('click', calibrate);
   $('sndCalReset').addEventListener('click', resetCal);
   $('sndArchPdf').addEventListener('click', () => makePdf().catch(e => toast(t('errPrint', { msg: e.message }))));
@@ -692,9 +782,12 @@ export function initSnd(ctx) {
       cancelAnimationFrame(raf);
       raf = 0;
       stopSrc();
+      baro.stop();
       return;
     }
     if (!src) startMic(true);                              // znotraj dotika zavihka (iOS: zvok le ob dotiku)
+    if (inApp() && !baro.on) { baro.start(); baroAmp = 0; }
+    baroUi(performance.now());
     updateCal();
     if (!listLoaded) {
       listLoaded = true;
@@ -713,13 +806,13 @@ export function initSnd(ctx) {
     $('sndCalRef').placeholder = t('sndCalRefPh');
     updateCal();
     renderList();
-    if (shown) { analyzeCur(); renderResult(); updateUi(performance.now()); updateNumbers(); drawLive(); }
+    if (shown) { analyzeCur(); renderResult(); updateUi(performance.now()); baroUi(performance.now()); updateNumbers(); drawLive(); }
   }
 
   fillSelects();
   return {
-    show, relabel, redraw: () => { if (shown) { drawLive(); drawCharts(); } },
+    show, relabel, redraw: () => { if (shown) { drawLive(); drawCharts(); drawBaro(); } },
     startDemo, startMic, startMeasure, feedDemo, calibrate,
-    get state() { return { src: src?.kind, sp, rec, list, cur, S }; },
+    get state() { return { src: src?.kind, sp, rec, list, cur, S, baro }; },
   };
 }
