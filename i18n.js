@@ -2,7 +2,7 @@
 // V HTML:  data-i18n="ključ" (besedilo), data-i18n-html (z <b>…), data-i18n-title, data-i18n-aria.
 // {ime} v besedilu se zamenja z vrednostjo iz t(ključ, { ime }).
 
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.9.2';
 
 const SL = {
   title: 'Vibration analyzer',
