@@ -166,7 +166,8 @@ export class Demo {
     if (this.label) {
       c.fillStyle = 'rgba(255,255,255,0.55)';
       c.font = '13px system-ui, -apple-system, Segoe UI, sans-serif';
-      c.fillText(this.label, 12, this.h - 14);
+      const [sx, sy] = this.shake ? demoShake(t) : [0, 0];   // s kadrom, sicer bi se zdelo, da telefon miruje
+      c.fillText(this.label, 12 + sx, this.h - 14 + sy);
     }
   }
 }

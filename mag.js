@@ -186,6 +186,13 @@ void main() {
   o = vec4(floor(v) / 255.0, fract(v), 0.0, 1.0);
 }`,
 
+  // Raven Gaussove piramide v 2 bajtih (16 bitov) za samodejno iskanje nihanj (auto.js)
+  pack: `uniform sampler2D u_y; out vec4 o;
+void main() {
+  float v = clamp(texelFetch(u_y, ivec2(gl_FragCoord.xy), 0).r, 0.0, 1.0) * 255.0;
+  o = vec4(floor(v) / 255.0, fract(v), 0.0, 1.0);
+}`,
+
   // Povprečna svetlost 5×5 okoli merilne točke, zapisana v 2 bajta (16 bitov)
   probe: `uniform sampler2D u_y; uniform vec2 u_probe; out vec4 o;
 void main() {
@@ -512,6 +519,35 @@ export class Magnifier {
     gl.readPixels(0, 0, K, K, gl.RGBA, gl.UNSIGNED_BYTE, this.patchPx);
     const out = new Float32Array(K * K), px = this.patchPx;
     for (let i = 0; i < K * K; i++) out[i] = (px[i * 4] + px[i * 4 + 1] / 255) / 255;
+    return out;
+  }
+
+  /** Raven piramide, katere daljša stranica ni večja od side: { k, w, h, scale } (scale = px obdelave na px ravni). */
+  levelFor(side) {
+    let k = 0;
+    while (k < this.N && Math.max(this.gauss[k].w, this.gauss[k].h) > side) k++;
+    return { k, w: this.gauss[k].w, h: this.gauss[k].h, scale: 2 ** k };
+  }
+
+  /** Svetlost (0..1) ravni k zadnje sličice, po vrsticah od spodaj navzgor. */
+  readLevel(k) {
+    const gl = this.gl, { t, w, h } = this.gauss[k];
+    if (this.packW !== w || this.packH !== h) {
+      if (this.packTex) { gl.deleteTexture(this.packTex); gl.deleteFramebuffer(this.packFb); }
+      this.packTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.packTex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      this.packFb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.packFb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.packTex, 0);
+      this.packPx = new Uint8Array(w * h * 4);
+      this.packOut = new Float32Array(w * h);
+      this.packW = w; this.packH = h;
+    }
+    this._draw(this.progs.pack, this.packFb, w, h, { u_y: t });
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, this.packPx);
+    const out = this.packOut, px = this.packPx;
+    for (let i = 0; i < out.length; i++) out[i] = (px[i * 4] + px[i * 4 + 1] / 255) / 255;
     return out;
   }
 

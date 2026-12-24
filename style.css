@@ -97,6 +97,12 @@ input[type=range] { width: 100%; accent-color: var(--yellow); }
 .quick-grid b { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .quick-grid input[type=range] { display: block; width: 100%; margin: 6px 0 10px; }
 .quick .hint { margin: 2px 0 0; }
+.auto-btn { width: 100%; }
+.auto-info { margin: 8px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.auto-info.warn { color: var(--zC-text); }
+.auto-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.auto-list button { min-width: 84px; padding: 11px 14px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.quick .quick-grid { margin-top: 12px; }
 @media (min-width: 921px) { #quickMore { display: none; } }   /* na računalniku so nastavitve ob sliki */
 #stats.warn { color: var(--yellow); }
 
@@ -290,7 +296,9 @@ button.modal-close { background: transparent; border: 1px solid var(--line); }
 canvas.snd-plot { height: 220px; }
 canvas.snd-wf { height: 160px; margin-top: 4px; }
 .metrics.m2 { grid-template-columns: 1fr 1fr; }
-.snd-baro .metrics { margin-bottom: 8px; }
+.snd-baro .metrics { margin-bottom: 8px; row-gap: 10px; }
+.snd-baro .card-title { white-space: nowrap; }
+.baro-zero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; }
 #sndBaroPlot { height: 140px; }
 @media (max-width: 920px) { .snd-baro { order: 2; } }
 .rpm-live .card-title, .acc-live .card-title { white-space: nowrap; }

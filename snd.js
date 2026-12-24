@@ -7,7 +7,7 @@ import { fileStamp } from './vibreport.js';
 import { buildSndCsv, buildSndReportHtml } from './sndreport.js';
 import { getLang, t } from './i18n.js';
 import { FONT, FONT_B, PC, SYNC_LAG, drawSeries, esc, fitCanvas, fmtDate, fmtVars, hLine, label, nf, nfx, niceMax, niceStep, paintWf, tickLabel, vLine, waitText, wfLut } from './plot.js';
-import { baroStats, createBaro } from './baro.js';
+import { baroStats, createBaro, heightOf, heightTxt } from './baro.js';
 
 const $ = id => document.getElementById(id);
 const post = m => window.ReactNativeWebView?.postMessage(JSON.stringify(m));
@@ -48,7 +48,7 @@ function makeDemo() {
 
 export function initSnd(ctx) {
   const { S, save, setStatus, toast, version } = ctx;
-  const DEF = { sndDur: 10, sndName: '', sndCal: DEF_CAL, sndCalTs: 0, sndView: 'bands', sndW: 'z', sndBaroSpan: 60 };
+  const DEF = { sndDur: 10, sndName: '', sndCal: DEF_CAL, sndCalTs: 0, sndView: 'bands', sndW: 'z', sndBaroSpan: 60, sndBaroUnit: 'pa' };
   for (const k in DEF) if (S[k] === undefined || S[k] === null) S[k] = DEF[k];
   S.sndBaroSpan = 60;                                      // graf tlaka se ob vsakem zagonu odpre na 60 s (barometer da ~1 vrednost/s)
   const vibRef = () => { try { return ctx.vibRef?.() || null; } catch { return null; } };
@@ -176,7 +176,10 @@ export function initSnd(ctx) {
     if (!data?.hi) return toast(t('eShort'));
     // zračni tlak med meritvijo (ura zaslona; barometer da ~1 vrednost/s, zato še 1 s pred začetkom)
     const nowS = performance.now() / 1000, bw = baro.range(nowS - data.hist.length * data.dt, nowS, 1);
-    if (bw.p.length) data.baro = bw;
+    if (bw.p.length) {
+      if (baro.ref > 0) bw.ref = Math.round(baro.ref * 1e4) / 1e4;   // ničla višine ob meritvi
+      data.baro = bw;
+    }
     const meta = {
       kind: 'snd', ts: Date.now(), name: (S.sndName || '').trim() || t('defName', { n: list.length + 1 }),
       src: src?.kind || 'demo', demo: src?.kind === 'demo', fs: data.fs, dur: data.hist.length * data.dt,
@@ -346,7 +349,10 @@ export function initSnd(ctx) {
   /** zračni tlak med meritvijo (le meritve iz aplikacije) */
   function baroLine(d) {
     const st = baroStats(d.baro);
-    return st ? `<p class="hint">${esc(t('sndBaroRes', { p: nfx(st.mean, 1), d: paTxt((st.max - st.min) * 100) }))}</p>` : '';
+    if (!st) return '';
+    const s = t('sndBaroRes', { p: nfx(st.mean, 1), d: paTxt((st.max - st.min) * 100), m: nfx(st.dh, 2) }) +
+      (Number.isFinite(st.h) ? ' ' + t('sndBaroResH', { h: heightTxt(st.h) }) : '');
+    return `<p class="hint">${esc(s)}</p>`;
   }
   const paTxt = v => nfx(v, v < 10 ? 1 : 0);
 
@@ -581,7 +587,10 @@ export function initSnd(ctx) {
     paintWf(g, w, h, { fmin: F_MIN, infra: INFRA, ticks: FTICKS, col: { lut, grid: PC.grid, text: PC.muted, band: PC.bandLine }, ...o });
   }
 
-  /** zračni tlak: odmik od povprečja vidnega okna (Pa), desni rob na uri zaslona kot pri drugih živih grafih */
+  /**
+   * zračni tlak: odmik od povprečja vidnega okna (Pa) ali višina glede na ničlo (m; dokler ničle ni, glede na povprečje okna);
+   * desni rob na uri zaslona kot pri drugih živih grafih
+   */
   function drawBaro() {
     const c = $('sndBaroPlot');
     if (!c?.clientWidth) return;
@@ -593,15 +602,18 @@ export function initSnd(ctx) {
     const right = performance.now() / 1000 - SYNC_LAG, off = baro.off, bt = baro.t, bp = baro.p, n = bt.length;
     let i0 = n;                                            // prvi vidni vzorec (in še en levo od roba)
     if (off !== null) { while (i0 > 0 && bt[i0 - 1] + off >= right - span) i0--; if (i0 > 0) i0--; }
+    const m = S.sndBaroUnit === 'm', k = n - i0;
     let sum = 0, lo = Infinity, hi = -Infinity;
     for (let i = i0; i < n; i++) { sum += bp[i]; lo = Math.min(lo, bp[i]); hi = Math.max(hi, bp[i]); }
-    const mean = n > i0 ? sum / (n - i0) : 0;
-    baroRange = n > i0 ? (hi - lo) * 100 : NaN;
-    const amp = n > i0 ? Math.max(hi - mean, mean - lo) * 100 : 0;
+    const mean = k ? sum / k : 0, base = baro.ref > 0 ? baro.ref : mean;
+    baroRange = k ? (m ? heightOf(lo, hi) : (hi - lo) * 100) : NaN;
+    const dev = new Float32Array(k);
+    let amp = 0;
+    for (let i = i0; i < n; i++) { const v = m ? heightOf(bp[i], base) : (bp[i] - mean) * 100; dev[i - i0] = v; amp = Math.max(amp, Math.abs(v)); }
     baroAmp = Math.max(amp, baroAmp * 0.98);
-    const max = niceMax(Math.max(baroAmp, 2) * 1.1);
+    const max = niceMax(Math.max(baroAmp, m ? 0.2 : 2) * 1.1);   // najmanj ±2 Pa oz. ±0,2 m
     const Y = v => T + (1 - (Math.max(-max, Math.min(max, v)) + max) / (2 * max)) * H;
-    const ys = niceStep(max, 3);                           // okrogli koraki (npr. 1 Pa pri ±2,5 Pa)
+    const ys = niceStep(max, 3);                           // okrogli koraki (npr. 1 Pa pri ±2,5 Pa, 0,1 m pri ±0,25 m)
     for (let v = -Math.floor(max / ys + 1e-9) * ys; v <= max + 1e-9; v += ys) {
       const q = Math.round(v / ys) * ys;
       g.strokeStyle = q === 0 ? PC.muted : PC.grid;
@@ -617,8 +629,6 @@ export function initSnd(ctx) {
     }
     label(g, mins ? '[min]' : '[s]', L - 4, h - 4, 'right');
     if (n - i0 < 2) return waitText(g, w, T + H / 2, t(baro.err ? 'sndBaroNa' : 'sndBaroWait'));
-    const dev = new Float32Array(n - i0);
-    for (let i = i0; i < n; i++) dev[i - i0] = (bp[i] - mean) * 100;
     g.save();
     g.beginPath(); g.rect(L, T - 1, W, H + 2); g.clip();
     g.strokeStyle = PC.z;
@@ -637,11 +647,15 @@ export function initSnd(ctx) {
     if (baro.err) { txt = t('sndBaroNa'); warn = true; }
     else if (!baro.on) txt = t('sndBaroOff');
     else if (!baro.n) { warn = now - baro.since > 5000; txt = t(warn ? 'sndBaroNoData' : 'sndBaroWait'); }
-    else txt = t('sndBaroInfo', { r: nf(baro.rate(), 1) });
+    else txt = t(S.sndBaroUnit === 'm' ? 'sndBaroInfoM' : 'sndBaroInfo', { r: nf(baro.rate(), 1) });
     const el = $('sndBaroInfo');
     if (el.textContent !== txt) el.textContent = txt;
     el.classList.toggle('warn', warn);
     for (const b of $('sndBaroSpan').children) b.classList.toggle('on', +b.dataset.s === S.sndBaroSpan);
+    for (const b of $('sndBaroUnit').children) b.classList.toggle('on', b.dataset.u === S.sndBaroUnit);
+    $('sndBaroZero').disabled = !baro.n;
+    const age = (now - baro.refAt) / 60000, zn = baro.ref > 0 ? (age < 1 ? t('sndBaroZeroNow') : t('sndBaroZeroAgo', { n: nf(Math.floor(age), 0) })) : '';
+    if ($('sndBaroZeroN').textContent !== zn) $('sndBaroZeroN').textContent = zn;
   }
 
   /** skupna moč sprotnega spektra (za mejo tonskih komponent) */
@@ -659,7 +673,10 @@ export function initSnd(ctx) {
     $('sndLcla').textContent = Number.isFinite(v?.laeq) && Number.isFinite(v?.lceq) ? nfx(v.lceq - v.laeq, 1) : '–';
     $('sndLeqN').textContent = v?.secs ? t('sndSince', { s: nf(v.secs, 0) }) : t('sndSinceNone');
     $('sndBaroP').textContent = baro.n ? nfx(baro.last, 1) : '–';
-    $('sndBaroD').textContent = Number.isFinite(baroRange) && baro.n > 1 ? paTxt(baroRange) : '–';
+    const m = S.sndBaroUnit === 'm';
+    $('sndBaroD').textContent = Number.isFinite(baroRange) && baro.n > 1 ? (m ? nfx(baroRange, 2) : paTxt(baroRange)) : '–';
+    $('sndBaroDU').textContent = m ? ' m' : ' Pa';
+    $('sndBaroHt').textContent = heightTxt(baro.height());
   }
 
   // ------------------------------------------------------------ nadzor in sprotno stanje
@@ -747,6 +764,23 @@ export function initSnd(ctx) {
     baroAmp = 0;
     baroUi(performance.now());
     drawBaro();
+  });
+  $('sndBaroUnit').addEventListener('click', e => {
+    const b = e.target.closest('button[data-u]');
+    if (!b) return;
+    S.sndBaroUnit = b.dataset.u;
+    save();
+    baroAmp = 0;
+    baroUi(performance.now());
+    drawBaro();
+    updateNumbers();
+  });
+  $('sndBaroZero').addEventListener('click', () => {
+    if (!baro.zero()) return;
+    baroAmp = 0;
+    baroUi(performance.now());
+    drawBaro();
+    updateNumbers();
   });
   $('sndCalBtn').addEventListener('click', calibrate);
   $('sndCalReset').addEventListener('click', resetCal);

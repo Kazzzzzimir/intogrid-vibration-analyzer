@@ -7,6 +7,7 @@ import { initAcc } from './acc.js';
 import { initRpm } from './rpm.js';
 import { initSnd } from './snd.js';
 import { MIN_TEXTURE, PATCH, RefTracker, gyroJitter, shakeStats } from './stab.js';
+import { MotionScan, SCAN_MIN, SCAN_SIDE, autoParams } from './auto.js';
 
 const $ = id => document.getElementById(id);
 const out = $('out'), video = $('video');
@@ -90,13 +91,14 @@ function feed(source, w, h, steps = 1) {
   if (!mag || !w || !h) return;
   const [W, H] = procSize(w, h);
   if (W !== mag.W || H !== mag.H) { mag.setup(W, H); clearProbe(); refPx = null; }
-  if (needReset) { mag.reset(); clearProbe(); needReset = false; steps = 1; }
+  if (needReset) { mag.reset(); clearProbe(); scanBreak(); needReset = false; steps = 1; }
   const t0 = performance.now();
   for (let i = 0; i < steps; i++) {
     mag.process(source, i > 0, refPt ? stabFrame : null);
     const v = i === 0 ? mag.probe(probe[0], 1 - probe[1]) : pbuf[(pn - 1) % PB];
     pushProbe(v);
   }
+  if (scan) scanFrame(steps);
   const t1 = performance.now();
   procMs = procMs ? procMs * 0.9 + (t1 - t0) * 0.1 : t1 - t0;
   // obdelane sličice na sekundo, merjeno v oknih po ~1 s
@@ -146,7 +148,11 @@ function stabFrame(m) {
 function setRef(p) {
   let x = p.x;
   if (+S.view === 3) x = x < 0.5 ? x * 2 : (x - 0.5) * 2;
-  refPt = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, p.y))];
+  setRefImg(x, p.y);
+}
+/** referenčna točka v koordinatah slike (0..1 od zgoraj levo) */
+function setRefImg(x, y) {
+  refPt = [Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))];
   refPx = null;
   tracker.reset();
   stabHist.length = 0;
@@ -429,6 +435,7 @@ function demoTick(now) {
 
 // ---------------------------------------------------------------- skupno za vire
 function onSourceStart(label) {
+  autoClear();
   lastMT = null; dts = []; dropped = 0; procFps = 0; procMs = 0; lastWall = 0; fpsCount = 0;
   clearRef();                                              // referenčna točka velja le za ta prizor
   needReset = true;
@@ -442,6 +449,7 @@ function onSourceStart(label) {
 
 function stopSource() {
   srcGen++;
+  autoClear();
   stopGyro();
   if (rec) rec.stop();
   if (vfc && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(vfc);
@@ -759,6 +767,100 @@ function quickBand(final) {
   applyParams(false);
 }
 
+// ---------------------------------------------------------------- samodejne nastavitve
+// Gumb »Samodejno«: nekaj sekund meri premike po vsej sliki (auto.js), nato nastavi pas, ojačanje, kontrast in
+// merilno točko za najbolj vidno nihanje. Ostala najdena nihanja so na voljo kot gumbi.
+const SCAN_S = 5;             // s posnetka; pri hitrih posnetkih največ SCAN_CAP sličic
+const SCAN_CAP = 300;
+let scan = null;              // { m: MotionScan, k: raven, fs, cuts, busy }
+let found = null;             // zadnji rezultat: { vibs, T, side, sel }
+let autoMsg = null;           // { key, vars, cls } besedilo pod gumbom
+
+function autoStart() {
+  if (!mag || !src) { autoMsg = { key: 'autoNoSrc', cls: 'warn' }; autoUi(); return; }
+  if (scan) { scan = null; autoMsg = null; autoUi(); return; }   // drugi dotik prekine
+  scan = { m: null, fs: 0, cuts: 0, busy: false };
+  found = null;
+  autoMsg = null;
+  if (!playingNow()) togglePlay();
+  autoUi();
+}
+/** ob menjavi vira: brez starega rezultata */
+function autoClear() { scan = null; found = null; autoMsg = null; autoUi(); }
+
+function scanFrame(steps) {
+  if (scan.busy) return;
+  const fs = fsNow();
+  if (!scan.m || Math.abs(fs / scan.fs - 1) > 0.08) {      // začetek ali bistveno popravljena hitrost zajema
+    const l = mag.levelFor(SCAN_SIDE);
+    scan.m = new MotionScan(l.w, l.h, l.scale, Math.min(SCAN_CAP, Math.max(100, Math.round(SCAN_S * fs))));
+    scan.k = l.k;
+  }
+  scan.fs = fs;
+  scan.m.push(mag.readLevel(scan.k), steps);
+  if (scan.m.full) scanDone();
+  else if (scan.m.n % 6 === 0) autoUi();
+}
+/** zanka videa, preskok ali predolga vrzel: dovolj dolg kos uporabi, sicer začne znova */
+function scanBreak() {
+  if (!scan?.m || scan.busy || !scan.m.n) return;
+  if (scan.m.n >= Math.max(SCAN_MIN, 0.4 * scan.m.cap) || (scan.m.n >= SCAN_MIN && scan.cuts >= 1)) scanDone();
+  else if (++scan.cuts > 2) { scan = null; autoMsg = { key: 'autoShort', cls: 'warn' }; autoUi(); }
+  else scan.m.clear();
+}
+async function scanDone() {
+  const s = scan;
+  s.busy = true;
+  autoUi();
+  const side = Math.max(mag.W, mag.H);
+  let r = null;
+  try { r = await s.m.analyze(s.fs); } catch (e) { console.error(e); }
+  if (scan !== s) return;                                  // med računanjem prekinjeno ali zamenjan vir
+  scan = null;
+  if (!r || !r.vibs.length) autoMsg = { key: 'autoNone', vars: { f: s.fs * 0.475 }, cls: 'warn' };
+  else { found = { vibs: r.vibs.slice(0, 4), T: r.T, side, still: r.still, sel: 0 }; autoApply(0); }
+  autoUi();
+}
+/** nastavi parametre za najdeno nihanje i */
+function autoApply(i) {
+  const v = found.vibs[i], p = autoParams(v, { T: found.T, side: found.side, cap: qCap(), amax: +$('alpha').max, gmax: +$('gain').max });
+  found.sel = i;
+  S.mode = 0; S.order = 2;                                 // fazna metoda, strm filter
+  S.alpha = p.alpha; S.gain = p.gain;
+  $('mode').value = S.mode;
+  $('order').value = String(S.order);
+  for (const id of ['alpha', 'gain']) $(id).dispatchEvent(new Event('sync'));
+  setProbeImg(v.x, 1 - v.y);
+  const stab = v.shaky && found.still && !refPt;           // trese se telefon: sliko umiri po mirujočem delu
+  if (stab) setRefImg(found.still.x, 1 - found.still.y);
+  // nihajoči del mora biti v ojačani polovici slike
+  if (+S.view === 1) { S.view = 0; $('view').value = '0'; }
+  if (+S.view === 2 && S.split > v.x - 0.08) S.split = Math.max(0.02, v.x - 0.12);
+  syncVisibility();
+  setBand(p.fl, p.fh);                                     // shrani, ponastavi filter in osveži drsnika
+  autoMsg = { key: v.whole ? 'autoWhole' : stab ? 'autoStab' : 'autoFound', vars: { f: v.f, a: v.amp }, cls: v.whole ? 'warn' : '' };
+  autoUi();
+}
+function autoUi() {
+  const btn = $('autoBtn'), info = $('autoInfo'), list = $('autoList');
+  const left = scan?.m ? Math.ceil((scan.m.cap - scan.m.n) / scan.fs / (src?.kind === 'camera' ? 1 : +S.speed)) : 0;
+  btn.textContent = !scan ? t('autoBtn') : scan.busy ? t('autoCalc') : scan.m ? t('autoRun', { s: left }) : t('autoWait');
+  btn.classList.toggle('busy', !!scan);
+  const v = autoMsg?.vars || {};
+  info.textContent = scan ? t('autoHold') : autoMsg ? t(autoMsg.key, { f: nfx(v.f || 0, v.f < 10 ? 2 : 1), a: v.a ? nf(v.a, v.a < 0.1 ? 3 : 2) : '' }) : '';
+  info.hidden = !info.textContent;
+  info.classList.toggle('warn', !scan && autoMsg?.cls === 'warn');
+  const many = !scan && found?.vibs.length > 1;
+  list.hidden = !many;
+  list.replaceChildren(...(many ? found.vibs.map((q, i) => {
+    const b = document.createElement('button');
+    b.className = 'ghost' + (i === found.sel ? ' on' : '');
+    b.textContent = `${nfx(q.f, q.f < 10 ? 2 : 1)} Hz`;
+    b.addEventListener('click', () => autoApply(i));
+    return b;
+  }) : []));
+}
+
 // ---------------------------------------------------------------- snemanje
 function toggleRec() {
   if (rec) { rec.stop(); return; }
@@ -878,6 +980,7 @@ function relabel() {
   if (fatalErr) fatal(fatalErr);
   syncTool();
   updateStabUi();
+  autoUi();
   acc?.relabel();
   rpm?.relabel();
   snd?.relabel();
@@ -955,6 +1058,7 @@ function bindRange(ids, key, onInput) {
       onInput();
     });
     el.addEventListener('change', save);
+    el.addEventListener('sync', show);                     // vrednost je nastavil program (samodejne nastavitve)
   }
 }
 
@@ -977,6 +1081,7 @@ for (const id of ['qFreq', 'qWidth']) {
   $(id).addEventListener('input', () => quickBand(false));
   $(id).addEventListener('change', () => quickBand(true));
 }
+$('autoBtn').addEventListener('click', autoStart);
 $('quickMore').addEventListener('click', () => document.querySelector('#camView .panel').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
 $('fl').value = S.fl;
@@ -1033,6 +1138,11 @@ $('playBtn').addEventListener('click', togglePlay);
 $('recBtn').addEventListener('click', toggleRec);
 video.addEventListener('play', updateTransport);
 video.addEventListener('pause', updateTransport);
+video.addEventListener('ended', () => {                    // konec videa brez ponavljanja: samodejne nastavitve iz zajetega
+  if (!scan || scan.busy) return;
+  if (scan.m?.n >= SCAN_MIN) scanDone();
+  else { scan = null; autoMsg = { key: 'autoShort', cls: 'warn' }; autoUi(); }
+});
 video.addEventListener('error', () => { if (src?.kind === 'file') toast(t('errVideo')); });
 
 // glava: info, tema, jezik
@@ -1147,4 +1257,5 @@ if ('serviceWorker' in navigator && !window.__EMBED) navigator.serviceWorker.reg
 
 // za preizkušanje iz konzole
 window.gibanje = { openBlob, startDemo, startCamera, setTool, setRef, clearRef, tracker, gyro, acc, rpm, snd, S,
+  autoStart, get auto() { return { scan, found, msg: autoMsg }; },
   get mag() { return mag; }, get src() { return src; } };

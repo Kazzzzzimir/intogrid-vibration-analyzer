@@ -87,6 +87,9 @@
           <h2 class="card-title" data-i18n="quickH">Parametri</h2>
           <button id="quickMore" class="ghost small" data-i18n="quickMore">Vse nastavitve ↓</button>
         </div>
+        <button id="autoBtn" class="go auto-btn" data-i18n-title="autoBtnT">Samodejno nastavi</button>
+        <p class="auto-info" id="autoInfo" role="status" hidden></p>
+        <div class="auto-list" id="autoList" hidden></div>
         <div class="quick-grid">
           <label><span><span data-i18n="alpha">Ojačanje α:</span> <b><span id="qAlphaVal">20</span>×</b></span>
             <input type="range" id="qAlpha" min="1" max="150" step="1" value="20"></label>
@@ -358,11 +361,13 @@
       <section class="card snd-baro" id="sndBaroCard" hidden>
         <div class="card-head">
           <h2 class="card-title" data-i18n="sndBaroH">Zračni tlak</h2>
-          <div class="head-segs"><div class="seg-sm" id="sndBaroSpan"><button data-s="10">10 s</button><button data-s="60">60 s</button><button data-s="600">10 min</button></div></div>
+          <div class="head-segs"><div class="seg-sm" id="sndBaroUnit"><button data-u="pa">Pa</button><button data-u="m">m</button></div><div class="seg-sm" id="sndBaroSpan"><button data-s="10">10 s</button><button data-s="60">60 s</button><button data-s="600">10 min</button></div></div>
         </div>
         <div class="metrics m2">
           <div class="metric"><div class="metric-l" data-i18n="sndBaroNow">Tlak</div><div class="metric-v"><span id="sndBaroP">–</span><span class="metric-u"> hPa</span></div></div>
-          <div class="metric"><div class="metric-l" data-i18n="sndBaroRange">Razpon v oknu</div><div class="metric-v"><span id="sndBaroD">–</span><span class="metric-u"> Pa</span></div></div>
+          <div class="metric"><div class="metric-l" data-i18n="sndBaroRange">Razpon v oknu</div><div class="metric-v"><span id="sndBaroD">–</span><span class="metric-u" id="sndBaroDU"> Pa</span></div></div>
+          <div class="metric"><div class="metric-l" data-i18n="sndBaroHeight">Višina od ničle</div><div class="metric-v"><span id="sndBaroHt">–</span><span class="metric-u"> m</span></div></div>
+          <div class="metric baro-zero"><button class="ghost small" id="sndBaroZero" data-i18n="sndBaroZero">Nastavi ničlo</button><div class="metric-n" id="sndBaroZeroN"></div></div>
         </div>
         <canvas id="sndBaroPlot" class="plot"></canvas>
         <p class="hint" id="sndBaroInfo"></p>

@@ -36,6 +36,15 @@ kot ostale aplikacije. Navodila: [`expo/NAVODILA.md`](expo/NAVODILA.md).
 - kartica »Parametri« tik pod sliko: drsniki ojačanje α, frekvenca (geometrijska sredina pasu, log 0,1 Hz – 0,95 · fs/2),
   širina pasu (razmerje fh/fl 1,15–8, log), λc (le Euler) in kontrast (le »samo gibanje«); usklajeni z Nastavitvami.
   Med vlečenjem se pas uporabi brez ponastavitve filtra, ob spustu kot vpis pasu (zaokroži, shrani, ponastavi).
+- **Samodejno nastavi** (`auto.js`): 5 s (največ 300 sličic) shranjuje raven piramide z daljšo stranico ≤ 160 px, v oknih 8 × 8
+  (korak 4) izračuna premik (Lucas–Kanade z neznankami za osvetlitev, zato utripanje luči ne moti), sličice poravna po
+  skupnem premiku kadra in v spektrih poišče ozke vrhove. Izbere nihanje z največjo vsoto amplitud² in nastavi: fazno
+  metodo, pas (±15 %, šibko nihanje ±10 %, vsaj 1,2 / T), α za premik 3 px pri 640 px (nad ~4,5 px se pojavijo popačenja),
+  kontrast in merilno točko; druga nihanja so gumbi. Če se v pasu trese telefon, doda referenčno točko na mirujoči del;
+  če niha cel kader, na to opozori. Preizkus s sintetičnimi posnetki (šum 2,5 sivine): frekvenca ±0,01 Hz, premik
+  +0–20 %, zaznava od ~0,03 px (0,015 px ne več), brez zadetkov v čistem šumu. Na telefonu še ni preizkušeno.
+- doseg: najvišja frekvenca pasu je 0,475 · fps (60 sl/s → 28,5 Hz, 30 → 14 Hz, 120 → 57 Hz, 240 → 114 Hz); hitrejša
+  nihanja se preslikajo na napačno, nižjo frekvenco
 - frekvenca zajema za počasne posnetke (slow-mo 120/240 fps) – frekvence so v realnih Hz
 - snemanje prikaza v MP4/WebM
 - **stabilizacija z referenčno točko** (`stab.js`): točki na nepremičnem delu slike sledi Lucas–Kanade
@@ -109,6 +118,9 @@ Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
   dovoljenje »Gibanje in telovadba«; Android interval 100 ms) in pošilja `window.__baro({ s: [t, hPa, …] })` na 200 ms.
   Kartica »Zračni tlak«: tlak (hPa), razpon v oknu (Pa), graf odmika od povprečja na uri zaslona, okno 10 s / 60 s / 10 min
   (ob zagonu 60 s). Ob meritvi se vrednosti shranijo k meritvi (`data.baro`), v rezultatu, PDF in CSV.
+  Višina od ničle (m) iz barometrske enačbe pri 15 °C (`H_SCALE` = 8434 m, 1 m ≈ 12 Pa), povprečje zadnjih ~3 s;
+  ničla se nastavi samodejno po ~3 s podatkov ali z gumbom »Nastavi ničlo« in ostane do konca seje. Stikalo Pa / m:
+  graf v m kaže višino glede na ničlo. Ničla se shrani k meritvi (`data.baro.ref`), višina je v rezultatu, PDF in CSV.
 - za preizkus v brskalniku: `window.ReactNativeWebView = { postMessage() {} }` pred odprtjem Zvoka, nato
   `window.__baro({ s: [t, hPa, …] })`
 - za razvoj demo iz konzole: `gibanje.snd.startDemo()`, `gibanje.snd.feedDemo(s)` (transformator 100/200/300 Hz,
@@ -120,6 +132,7 @@ Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
 |------------|----------------------------------------------------------------|
 | `mag.js`   | WebGL2 jedro: piramida, IIR filter, fazna/linearna ojačitev    |
 | `app.js`   | viri, zanka, kontrole, merilna točka + FFT, snemanje           |
+| `auto.js`  | samodejne nastavitve: iskanje nihanj v sliki, pas, α, točka        |
 | `demo.js`  | sintetični testni posnetek                                     |
 | `i18n.js`  | besedila SL/EN, prevod strani                                  |
 | `stab.js`  | sledenje referenčni točki (stabilizacija), tresenje iz žiroskopa |
@@ -128,7 +141,7 @@ Modula `sound.js` (obdelava) in `snd.js` (vmesnik), poročilo `sndreport.js`:
 | `sound.js` | zvok: nivoji A/C/Z, terce, spekter, tonske komponente            |
 | `snd.js`   | zvok: mikrofon, sprotni prikaz, meritev, kalibracija, shranjene  |
 | `sndreport.js` | PDF poročilo in CSV za zvok                                |
-| `baro.js`  | zračni tlak iz barometra (le v aplikaciji), za Zvok             |
+| `baro.js`  | zračni tlak in višina od ničle iz barometra (le v aplikaciji)   |
 | `vib.js`   | analiza vibracij, ISO 20816, DIN 4150-3                        |
 | `vibreport.js` | PDF poročilo (HTML + SVG) in CSV; skupna predloga poročila |
 | `vibstore.js`  | shranjevanje meritev (IndexedDB)                           |
